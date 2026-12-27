@@ -8,7 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\AdaskoTheBeAsT.Interop.Unmanaged\AdaskoTheBeAsT.Interop.Unmanaged.csproj" />
+    <ProjectReference Include="..\..\..\src\AdaskoTheBeAsT.Interop.Unmanaged\AdaskoTheBeAsT.Interop.Unmanaged.csproj"
+                      GlobalPropertiesToRemove="PlatformTarget;RuntimeIdentifier" />
   </ItemGroup>
 
   <Import Project="..\..\native\unmanaged\NativeFixture.targets" />

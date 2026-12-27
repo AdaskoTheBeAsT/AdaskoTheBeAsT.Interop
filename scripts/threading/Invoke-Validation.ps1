@@ -45,7 +45,11 @@ try {
         $env:ASTRA_TEST_ARCHITECTURE = 'x86'
         Invoke-Checked dotnet @('test', '--project', $tests, '-c', $Configuration, '-f', 'net472', '--no-restore',
             '--arch', 'x86', '--report-xunit-trx')
-        $x86DotnetDir = Join-Path ${env:ProgramFiles(x86)} 'dotnet'
+        $x86DotnetDir = if (-not [string]::IsNullOrWhiteSpace($env:DOTNET_ROOT_X86) -and (Test-Path (Join-Path $env:DOTNET_ROOT_X86 'dotnet.exe'))) {
+            $env:DOTNET_ROOT_X86
+        } else {
+            Join-Path ${env:ProgramFiles(x86)} 'dotnet'
+        }
         $x86Dotnet = Join-Path $x86DotnetDir 'dotnet.exe'
         if (Test-Path $x86Dotnet) {
             $x86Runtimes = & $x86Dotnet --list-runtimes 2>$null

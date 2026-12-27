@@ -2,7 +2,7 @@
 
 > A focused .NET interop monorepo for dedicated-thread execution, Windows STA/COM threading, native library isolation, and registration-free COM workloads.
 
-**Consolidated repository:** This repository hosts four independent package families (seven NuGet packages), each preserving its own package ID, assembly name, public namespace, target framework matrix, and independent semantic version stream.
+**Consolidated repository:** This repository hosts four independent package families (seven NuGet packages), each preserving its own package ID, assembly name, public namespace, and target framework matrix, published together under unified `vX.Y.Z` releases starting at `6.0.0`.
 
 [![NuGet Execution](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.svg?label=Execution&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)
 [![NuGet DI](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.svg?label=Execution.DI&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)
@@ -18,12 +18,12 @@
 
 ## Package Families
 
-| Family | Package(s) | Current Version | Release Tag | Platforms | Documentation |
+| Family | Package(s) | Version | Release Tag | Platforms | Documentation |
 | --- | --- | --- | --- | --- | --- |
-| **Execution** | [`AdaskoTheBeAsT.Interop.Execution`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)<br/>[`AdaskoTheBeAsT.Interop.Execution.DependencyInjection`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)<br/>[`AdaskoTheBeAsT.Interop.Execution.Hosting`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)<br/>[`AdaskoTheBeAsT.Interop.Execution.AspNetCore`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/) (`net11.0;net10.0`) | `3.1.0` | `execution-vX.Y.Z` | Cross-platform (STA on Windows) | Below, [`CHANGELOG.md`](./CHANGELOG.md), [`docs/adr/`](docs/adr/README.md) |
-| **Threading** | [`AdaskoTheBeAsT.Interop.Threading`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/) | `5.0.0` | `threading-vX.Y.Z` | Windows (portable timeout/affinity subset on Linux) | [`docs/threading/README.md`](docs/threading/README.md), [`CHANGELOG.md`](docs/threading/CHANGELOG.md), [`MIGRATION.md`](docs/threading/MIGRATION.md) |
-| **Unmanaged** | [`AdaskoTheBeAsT.Interop.Unmanaged`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/) | `5.1.0` | `unmanaged-vX.Y.Z` | Windows, Linux, macOS | [`docs/unmanaged/README.md`](docs/unmanaged/README.md), [`CHANGELOG.md`](docs/unmanaged/CHANGELOG.md), [`MIGRATION.md`](docs/unmanaged/MIGRATION.md) |
-| **COM** | [`AdaskoTheBeAsT.Interop.COM`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/) | `5.1.0` | `com-vX.Y.Z` | Windows (`AnyCPU` managed library; Nano Server 2025 fallback) | [`docs/com/README.md`](docs/com/README.md), [`CHANGELOG.md`](docs/com/CHANGELOG.md), [`MIGRATION.md`](docs/com/MIGRATION.md) |
+| **Execution** | [`AdaskoTheBeAsT.Interop.Execution`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)<br/>[`AdaskoTheBeAsT.Interop.Execution.DependencyInjection`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)<br/>[`AdaskoTheBeAsT.Interop.Execution.Hosting`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)<br/>[`AdaskoTheBeAsT.Interop.Execution.AspNetCore`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/) (`net11.0;net10.0`) | `6.0.0` | `vX.Y.Z` | Cross-platform (STA on Windows) | Below, [`CHANGELOG.md`](./CHANGELOG.md), [`docs/adr/`](docs/adr/README.md) |
+| **Threading** | [`AdaskoTheBeAsT.Interop.Threading`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/) | `6.0.0` | `vX.Y.Z` | Windows (portable timeout/affinity subset on Linux) | [`docs/threading/README.md`](docs/threading/README.md), [`CHANGELOG.md`](docs/threading/CHANGELOG.md), [`MIGRATION.md`](docs/threading/MIGRATION.md) |
+| **Unmanaged** | [`AdaskoTheBeAsT.Interop.Unmanaged`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/) | `6.0.0` | `vX.Y.Z` | Windows, Linux, macOS | [`docs/unmanaged/README.md`](docs/unmanaged/README.md), [`CHANGELOG.md`](docs/unmanaged/CHANGELOG.md), [`MIGRATION.md`](docs/unmanaged/MIGRATION.md) |
+| **COM** | [`AdaskoTheBeAsT.Interop.COM`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/) | `6.0.0` | `vX.Y.Z` | Windows (`AnyCPU` managed library; Nano Server 2025 fallback) | [`docs/com/README.md`](docs/com/README.md), [`CHANGELOG.md`](docs/com/CHANGELOG.md), [`MIGRATION.md`](docs/com/MIGRATION.md) |
 
 ### Install
 
@@ -47,11 +47,11 @@ dotnet add package AdaskoTheBeAsT.Interop.COM
 - **`native/NativeCOM/NativeCOM.slnx`** — Standalone Visual C++ ATL solution for the `NativeCOM` Windows test fixture.
 - **`samples/`** — `MutexProbe`, `StaService`, and `NativeSmoke` (including Trimmed and NativeAOT smoke modes).
 - **`benchmarks/`** — `Threading.Benchmarks` and `CallbackBenchmarks`.
-- **`scripts/`** — Family validation scripts under `scripts/threading/` and `scripts/unmanaged/`.
+- **`scripts/`** — Validation, CI, and release allowlist scripts under `scripts/ci/`, `scripts/threading/`, and `scripts/unmanaged/`.
 
 ---
 
-## Execution Family (`3.1.0`)
+## Execution Family (`6.0.0`)
 
 **New in 3.1:** Use `ExecutionPoolConfiguration.IsValid` in your options validation
 and `ConfigureStaPool` in the hosted pool callback. Pass your own worker limit and

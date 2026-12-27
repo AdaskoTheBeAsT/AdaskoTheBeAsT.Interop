@@ -29,6 +29,10 @@ internal static class ProbeNativeInterop
     internal static readonly Guid UnavailableClsid = new("3a930e11-62b4-41d5-8c0a-510d92a70401");
 #pragma warning restore MA0176
 
+    private static readonly Lazy<bool> NativeRcwSubsystemWarmup = new(
+        InitializeNativeRcwSubsystem,
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
     [ComImport]
     [Guid(AlphaIidString)]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -71,6 +75,8 @@ internal static class ProbeNativeInterop
         string? alphaProgId = null,
         bool includeProxyStubTag = false)
     {
+        _ = NativeRcwSubsystemWarmup.Value;
+
         var workerDir = Path.Combine(
             Path.GetTempPath(),
             "AdaskoComProbe_" + workerName + "_" + Guid.NewGuid().ToString("N"));
@@ -159,8 +165,37 @@ internal static class ProbeNativeInterop
         }
     }
 
+    private static bool InitializeNativeRcwSubsystem()
+    {
+        // Trigger CoreCLR's one-time native RCW initialization outside any temporary Win32 SxS
+        // activation context so the first RCW creation cannot retain the temporary directory handle.
+        if (SafeNativeMethods.CreateStreamOnHGlobal(IntPtr.Zero, fDeleteOnRelease: true, out var streamPtr) == 0
+            && streamPtr != IntPtr.Zero)
+        {
+            object rcw;
+            try
+            {
+                rcw = Marshal.GetObjectForIUnknown(streamPtr);
+            }
+            finally
+            {
+                _ = Marshal.Release(streamPtr);
+            }
+
+            _ = Marshal.FinalReleaseComObject(rcw);
+        }
+
+        return true;
+    }
+
     internal static class SafeNativeMethods
     {
+        [DllImport("ole32.dll", ExactSpelling = true)]
+        internal static extern int CreateStreamOnHGlobal(
+            IntPtr hGlobal,
+            [MarshalAs(UnmanagedType.Bool)] bool fDeleteOnRelease,
+            out IntPtr ppstm);
+
         [DllImport("NativeLifetimeProbe.dll", ExactSpelling = true)]
         internal static extern int GetActiveComObjectCount();
 

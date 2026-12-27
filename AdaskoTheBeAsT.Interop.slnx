@@ -1,4 +1,9 @@
 <Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
   <Folder Name="/.github/">
     <File Path=".github/CODEOWNERS" />
   </Folder>
@@ -19,13 +24,23 @@
     <File Path="README.md" />
     <File Path="SecurityCodeScan.config.yml" />
     <File Path="Settings.StyleCop" />
+    <File Path="SonarQube.Analysis.xml" />
     <File Path="stylecop.json" />
+  </Folder>
+  <Folder Name="/.sarif/">
+    <File Path=".sarif/.gitkeep" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/AdaskoTheBeAsT.Interop.Execution/AdaskoTheBeAsT.Interop.Execution.csproj" Id="c48e6ff4-dbdc-4a47-9264-264b47f25c54" />
     <Project Path="src/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.csproj" />
     <Project Path="src/AdaskoTheBeAsT.Interop.Execution.Hosting/AdaskoTheBeAsT.Interop.Execution.Hosting.csproj" />
     <Project Path="src/AdaskoTheBeAsT.Interop.Execution.AspNetCore/AdaskoTheBeAsT.Interop.Execution.AspNetCore.csproj" />
+    <Project Path="src/AdaskoTheBeAsT.Interop.Threading/AdaskoTheBeAsT.Interop.Threading.csproj" />
+    <Project Path="src/AdaskoTheBeAsT.Interop.Unmanaged/AdaskoTheBeAsT.Interop.Unmanaged.csproj" />
+    <Project Path="src/AdaskoTheBeAsT.Interop.COM/AdaskoTheBeAsT.Interop.COM.csproj" />
+  </Folder>
+  <Folder Name="/src/.props/">
+    <File Path="src/Directory.Build.props" />
   </Folder>
   <Folder Name="/test/" />
   <Folder Name="/test/.props/">
@@ -39,5 +54,8 @@
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.Test/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.Test.csproj" />
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.Execution.Hosting.Test/AdaskoTheBeAsT.Interop.Execution.Hosting.Test.csproj" />
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.Execution.AspNetCore.Test/AdaskoTheBeAsT.Interop.Execution.AspNetCore.Test.csproj" />
+    <Project Path="test/unit/AdaskoTheBeAsT.Interop.Threading.Test/AdaskoTheBeAsT.Interop.Threading.Test.csproj" />
+    <Project Path="test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test/AdaskoTheBeAsT.Interop.Unmanaged.Test.csproj" />
+    <Project Path="test/unit/AdaskoTheBeAsT.Interop.COM.Test/AdaskoTheBeAsT.Interop.COM.Test.csproj" />
   </Folder>
 </Solution>

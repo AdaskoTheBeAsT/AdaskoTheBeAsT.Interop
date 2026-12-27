@@ -4,9 +4,13 @@ param(
     [string] $Configuration = 'Release'
 )
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $tests = Join-Path $repo 'test/unit/AdaskoTheBeAsT.Interop.Threading.Test/AdaskoTheBeAsT.Interop.Threading.Test.csproj'
-$solution = Join-Path $repo 'AdaskoTheBeAsT.Interop.Threading.slnx'
+$solution = if ($Mode -eq 'Portable') {
+    Join-Path $repo 'AdaskoTheBeAsT.Interop.Portable.slnx'
+} else {
+    Join-Path $repo 'AdaskoTheBeAsT.Interop.slnx'
+}
 
 function Invoke-Checked([string] $Executable, [string[]] $Arguments, [int] $DeadlineSeconds = 300) {
     $start = [System.Diagnostics.ProcessStartInfo]::new($Executable)
@@ -41,20 +45,41 @@ try {
         $env:ASTRA_TEST_ARCHITECTURE = 'x86'
         Invoke-Checked dotnet @('test', '--project', $tests, '-c', $Configuration, '-f', 'net472', '--no-restore',
             '--arch', 'x86', '--report-xunit-trx')
-        $x86Dotnet = Join-Path ${env:ProgramFiles(x86)} 'dotnet\dotnet.exe'
+        $x86DotnetDir = Join-Path ${env:ProgramFiles(x86)} 'dotnet'
+        $x86Dotnet = Join-Path $x86DotnetDir 'dotnet.exe'
         if (Test-Path $x86Dotnet) {
             $x86Runtimes = & $x86Dotnet --list-runtimes 2>$null
-            foreach ($entry in @(
-                @{ Tfm = 'net11.0'; Prefix = 'Microsoft.NETCore.App 11.' },
-                @{ Tfm = 'net10.0'; Prefix = 'Microsoft.NETCore.App 10.' }
-            )) {
-                if ($x86Runtimes | Where-Object { $_.StartsWith($entry.Prefix, [System.StringComparison]::Ordinal) }) {
-                    Invoke-Checked dotnet @('test', '--project', $tests, '-c', $Configuration, '-f', $entry.Tfm, '--no-restore',
-                        '--arch', 'x86', '--report-xunit-trx')
+            $prevDotnetRoot = $env:DOTNET_ROOT
+            $prevDotnetRootX86 = $env:DOTNET_ROOT_X86
+            $prevDotnetHostPath = $env:DOTNET_HOST_PATH
+            try {
+                $env:DOTNET_ROOT_X86 = $x86DotnetDir
+                foreach ($entry in @(
+                    @{ Tfm = 'net11.0'; Prefix = 'Microsoft.NETCore.App 11.' },
+                    @{ Tfm = 'net10.0'; Prefix = 'Microsoft.NETCore.App 10.' }
+                )) {
+                    if ($x86Runtimes | Where-Object { $_.StartsWith($entry.Prefix, [System.StringComparison]::Ordinal) }) {
+                        Invoke-Checked dotnet @('build', $tests, '-c', $Configuration, '-f', $entry.Tfm, '-r', 'win-x86', '--no-restore')
+                        $dll = Join-Path $repo "test/unit/AdaskoTheBeAsT.Interop.Threading.Test/bin/$Configuration/$($entry.Tfm)/win-x86/AdaskoTheBeAsT.Interop.Threading.Test.dll"
+                        $env:DOTNET_ROOT = $x86DotnetDir
+                        $env:DOTNET_HOST_PATH = $x86Dotnet
+                        try {
+                            Invoke-Checked $x86Dotnet @($dll)
+                        }
+                        finally {
+                            $env:DOTNET_ROOT = $prevDotnetRoot
+                            $env:DOTNET_HOST_PATH = $prevDotnetHostPath
+                        }
+                    }
                 }
             }
+            finally {
+                $env:DOTNET_ROOT = $prevDotnetRoot
+                $env:DOTNET_ROOT_X86 = $prevDotnetRootX86
+                $env:DOTNET_HOST_PATH = $prevDotnetHostPath
+            }
         }
-        $fpuScript = Join-Path $repo 'scripts/Test-FpuProcess.ps1'
+        $fpuScript = Join-Path $PSScriptRoot 'Test-FpuProcess.ps1'
         if (Test-Path $fpuScript) {
             Invoke-Checked pwsh @('-NoProfile', '-File', $fpuScript, '-Configuration', $Configuration) 90
         }
@@ -75,7 +100,7 @@ try {
     }
     Invoke-Checked dotnet @('run', '--project', (Join-Path $repo 'samples/StaService/StaService.csproj'),
         '-c', $Configuration, '--no-build') 60
-    Invoke-Checked pwsh @('-NoProfile', '-File', (Join-Path $repo 'scripts/Test-MutexProcesses.ps1'),
+    Invoke-Checked pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Test-MutexProcesses.ps1'),
         '-Configuration', $Configuration) 90
 }
 finally { $env:ASTRA_TEST_ARCHITECTURE = $previousArchitecture }

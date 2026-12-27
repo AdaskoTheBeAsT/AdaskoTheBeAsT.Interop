@@ -15,7 +15,7 @@ public class NanoServerWxOle2DispenserAndStartupTest
     public void LibrarySourceShouldNeverReferencePageExecuteReadWriteAndNativeDispenserPagesMustEnforceWx()
     {
         var currentDir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (currentDir is not null && !File.Exists(Path.Combine(currentDir.FullName, "AdaskoTheBeAsT.Interop.COM.slnx")))
+        while (currentDir is not null && !File.Exists(Path.Combine(currentDir.FullName, "AdaskoTheBeAsT.Interop.slnx")))
         {
             currentDir = currentDir.Parent;
         }

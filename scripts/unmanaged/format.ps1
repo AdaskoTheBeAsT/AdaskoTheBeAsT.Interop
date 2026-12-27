@@ -1,13 +1,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [string]$Solution = 'AdaskoTheBeAsT.Interop.Unmanaged.slnx'
+    [string]$Solution = 'AdaskoTheBeAsT.Interop.slnx'
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-Push-Location -LiteralPath $PSScriptRoot
+$repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+Push-Location -LiteralPath $repoRoot
 try {
     $solutionPath = Resolve-Path -LiteralPath $Solution
 
@@ -24,7 +25,7 @@ try {
     }
 
     Write-Host "==> Step 2/3: Running ReSharper cleanupcode (Built-in: Reformat Code) on $solutionPath..." -ForegroundColor Cyan
-    dotnet jb cleanupcode $solutionPath --profile="Built-in: Reformat Code" --exclude="lib/**;**/bin/**;**/obj/**;**/net11.0/*.xml;**/*.props;**/*.targets"
+    dotnet jb cleanupcode $solutionPath --profile="Built-in: Reformat Code" --exclude="lib/**;**/bin/**;**/obj/**;**/net11.0/*.xml;**/*.props;**/*.targets;native/**;test/native/**"
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet jb cleanupcode failed with exit code $LASTEXITCODE."
     }

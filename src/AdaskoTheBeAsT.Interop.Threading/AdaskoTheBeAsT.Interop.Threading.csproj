@@ -1,31 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <Version>5.0.0</Version>
     <TargetFrameworks>net11.0;net10.0;net481;net48;net472</TargetFrameworks>
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <RepositoryType>github</RepositoryType>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
-    <Description>A high-performance, production-ready C# library for advanced threading scenarios on Windows. Provides robust utilities for cross-process mutex synchronization, STA (Single-Threaded Apartment) task execution, and task timeout management with proper message pump handling.</Description>
-    <Authors>Adam "AdaskoTheBeAsT" Pluciński</Authors>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <PackageProjectUrl>https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading</PackageProjectUrl>
-    <Copyright>Adam "AdaskoTheBeAsT" Pluciński</Copyright>
-    <PackageTags>Interop;Threading</PackageTags>
-    <PackageReleaseNotes>v5.0.0: Target .NET 11 and .NET 10 alongside .NET Framework 4.7.2-4.8.1; add synchronous SingleThreadedApartmentTask.Run, StaApartmentScope, ThreadAffinity, ThreadCultureScope and SetThreadLocale hygiene, ValueTask and cooperative TimeoutAfterAsync, MaxStackSize, Action overloads, native STA verification, CreateThreadScope, post-item message draining, and win-x86 floating-point mask hygiene.</PackageReleaseNotes>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <NoWarn>$(NoWarn);1591;SA1121</NoWarn>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TF_BUILD)' == 'true' OR '$(GITHUB_ACTIONS)' == 'true'">
-    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
-    <Deterministic>true</Deterministic>
+  <PropertyGroup>
+    <!-- Per-package metadata; shared packaging props come from src/Directory.Build.props. -->
+    <Description>A high-performance, production-ready C# library for advanced threading scenarios on Windows. Provides robust utilities for cross-process mutex synchronization, STA (Single-Threaded Apartment) task execution, and task timeout management with proper message pump handling.</Description>
+    <PackageTags>Interop;Threading</PackageTags>
+    <PackageReleaseNotes>v5.0.0: Target .NET 11 and .NET 10 alongside .NET Framework 4.7.2-4.8.1; add synchronous SingleThreadedApartmentTask.Run, StaApartmentScope, ThreadAffinity, ThreadCultureScope and SetThreadLocale hygiene, ValueTask and cooperative TimeoutAfterAsync, MaxStackSize, Action overloads, native STA verification, CreateThreadScope, post-item message draining, and win-x86 floating-point mask hygiene.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
@@ -42,8 +30,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="$(MSBuildProjectName).Test" />
-    <None Include="..\..\LICENSE" Pack="true" PackagePath="" />
-    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

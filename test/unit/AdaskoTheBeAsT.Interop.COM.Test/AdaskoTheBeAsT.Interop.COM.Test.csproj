@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);IDE0039</NoWarn>
   </PropertyGroup>
 
   <!-- Explicit process architecture wins; preserve the historical defaults otherwise. -->
@@ -34,18 +35,18 @@
   -->
   <ItemGroup>
     <Reference Include="Interop.NativeCOM">
-      <HintPath>..\..\..\x86\Debug\Interop.NativeCOM.dll</HintPath>
+      <HintPath>..\..\..\native\NativeCOM\x86\Debug\Interop.NativeCOM.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <!-- Copy even when switching architectures in an existing output directory. -->
   <ItemGroup Condition="'$(NativeTestArchitecture)' == 'x86'">
-    <None Include="..\..\..\x86\Debug\NativeCOM.dll">
+    <None Include="..\..\..\native\NativeCOM\x86\Debug\NativeCOM.dll">
       <Link>NativeCOM.dll</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>NativeCOM.dll</TargetPath>
     </None>
-    <None Include="..\..\..\manifest\NativeCOM\NativeCOM.manifest">
+    <None Include="..\..\..\native\NativeCOM\manifest\NativeCOM\NativeCOM.manifest">
       <Link>NativeCOM.manifest</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>NativeCOM.manifest</TargetPath>
@@ -53,12 +54,12 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(NativeTestArchitecture)' == 'x64'">
-    <None Include="..\..\..\x64\Debug\NativeCOM.dll">
+    <None Include="..\..\..\native\NativeCOM\x64\Debug\NativeCOM.dll">
       <Link>NativeCOM.dll</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>NativeCOM.dll</TargetPath>
     </None>
-    <None Include="..\..\..\manifest\NativeCOM\NativeCOM.x64.manifest">
+    <None Include="..\..\..\native\NativeCOM\manifest\NativeCOM\NativeCOM.x64.manifest">
       <Link>NativeCOM.manifest</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <TargetPath>NativeCOM.manifest</TargetPath>
@@ -74,7 +75,7 @@
            Text="Native COM tests support only x86 and x64 test processes." />
     <Error Condition="'$(RuntimeIdentifier)' != '' AND '$(RuntimeIdentifier)' != 'win-x86' AND '$(RuntimeIdentifier)' != 'win-x64'"
            Text="Native COM tests support only win-x86 and win-x64 runtime identifiers." />
-    <Exec Command="powershell.exe -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\..\..\native\Build-NativeLifetimeProbe.ps1&quot; -Architecture $(NativeTestArchitecture) -OutputDirectory &quot;$(NativeProbeOutput).&quot;" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\..\..\native\com\Build-NativeLifetimeProbe.ps1&quot; -Architecture $(NativeTestArchitecture) -OutputDirectory &quot;$(NativeProbeOutput).&quot;" />
   </Target>
 
 </Project>

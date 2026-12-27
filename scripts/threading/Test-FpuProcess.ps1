@@ -1,8 +1,8 @@
 param([string] $Configuration = 'Release')
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $libraryProject = Join-Path $repo 'src/AdaskoTheBeAsT.Interop.Threading/AdaskoTheBeAsT.Interop.Threading.csproj'
-$nativeSource = Join-Path $repo 'test/native/fpu_poison.c'
+$nativeSource = Join-Path $repo 'test/native/threading/fpu_poison.c'
 $nativeOutDir = Join-Path ([System.IO.Path]::GetTempPath()) "astra-fpu-x86-$([System.Guid]::NewGuid().ToString('N'))"
 $nativeDll = Join-Path $nativeOutDir 'fpu_poison_x86.dll'
 $nativeObj = Join-Path $nativeOutDir 'fpu_poison.obj'

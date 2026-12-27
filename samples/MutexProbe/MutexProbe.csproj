@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);1591;SA1121</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/AdaskoTheBeAsT.Interop.Threading/AdaskoTheBeAsT.Interop.Threading.csproj" />

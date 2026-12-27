@@ -8,14 +8,15 @@
   </Folder>
   <Folder Name="/manifest/">
     <File Path="manifest/NativeCOM/NativeCOM.manifest" />
+    <File Path="manifest/NativeCOM/NativeCOM.x64.manifest" />
   </Folder>
   <Folder Name="/.props/">
-    <File Path=".editorconfig" />
-    <File Path=".gitignore" />
+    <File Path="clean.ps1" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Build.targets" />
     <File Path="generatelib.bat" />
-    <File Path="LICENSE" />
-    <File Path="README.md" />
+    <File Path="NativeCOM.sxs32mm" />
+    <File Path="../../LICENSE" />
+    <File Path="../../README.md" />
   </Folder>
 </Solution>

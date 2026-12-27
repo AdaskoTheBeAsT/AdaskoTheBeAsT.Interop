@@ -1,6 +1,6 @@
 param([string] $Configuration = 'Release')
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $project = Join-Path $repo 'samples/MutexProbe/MutexProbe.csproj'
 dotnet build $project --configuration $Configuration
 if ($LASTEXITCODE -ne 0) { throw 'Mutex probe build failed.' }

@@ -1,9 +1,9 @@
 param([switch] $WithoutLegacyWorkaround)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ("unmanaged-determinism-" + [guid]::NewGuid().ToString('N'))
 $files = @(git -C $root ls-files --cached --others --exclude-standard) |
-    Where-Object { $_ -notmatch '^(\.factory|\.vscode|test|samples|benchmarks)/' }
+    Where-Object { $_ -notmatch '^(\.factory|\.vscode|native|test|samples|benchmarks)/' }
 $remote = git -C $root remote get-url origin
 try {
     [IO.Directory]::CreateDirectory($scratch) | Out-Null

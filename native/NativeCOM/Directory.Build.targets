@@ -1,0 +1,3 @@
+<Project>
+  <!-- Native C++ projects do not consume managed targets or Husky hooks. -->
+</Project>

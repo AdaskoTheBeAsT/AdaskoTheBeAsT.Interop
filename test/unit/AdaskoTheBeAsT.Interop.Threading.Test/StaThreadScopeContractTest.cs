@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 #if NET8_0_OR_GREATER
 using System.Runtime.Versioning;
@@ -186,13 +187,19 @@ public class StaThreadScopeContractTest
                 queued[i] = scheduler.RunAsync(() => 1, CancellationToken.None);
             }
 
+            // Dedicated threads prevent blocking Dispose() joins from starving the .NET Framework ThreadPool
+            // before Shutdown()'s SignalShutdown work item can drain the pending queue.
             var disposers = new Task[6];
             for (var i = 0; i < disposers.Length; i++)
             {
-                disposers[i] = Task.Run(scheduler.Dispose, CancellationToken.None);
+                disposers[i] = Task.Factory.StartNew(
+                    scheduler.Dispose,
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default);
             }
 
-            SpinWait.SpinUntil(() => scheduler.PendingWorkItemCount == 0, Budget).Should().BeTrue();
+            await WaitForPendingQueueDrainAsync(scheduler, Budget);
             release.Set();
             await Task.WhenAll(disposers).TimeoutAfterAsync(Budget, CancellationToken.None);
 
@@ -261,6 +268,19 @@ public class StaThreadScopeContractTest
             release.Set();
             scheduler.Dispose();
         }
+    }
+
+    private static async Task WaitForPendingQueueDrainAsync(
+        SingleThreadedApartmentTaskScheduler scheduler,
+        TimeSpan timeout)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (scheduler.PendingWorkItemCount != 0 && deadline.Elapsed < timeout)
+        {
+            await Task.Delay(10, CancellationToken.None);
+        }
+
+        scheduler.PendingWorkItemCount.Should().Be(0);
     }
 
     private sealed class TrackingScope : IDisposable

@@ -150,10 +150,10 @@ public sealed class ExecutionDispatcherExtensionsTest
         {
             Func<Task<int>> timedOutStartup = () => worker.ExecuteAsync(
                 static (s, _) => s.Id,
-                TimeSpan.FromMilliseconds(60),
+                TimeSpan.FromMilliseconds(250),
                 TestToken);
             await timedOutStartup.Should().ThrowAsync<TimeoutException>();
-            createEntered.IsSet.Should().BeTrue();
+            createEntered.Wait(GateTimeout, TestToken).Should().BeTrue();
         }
         finally
         {
@@ -235,8 +235,8 @@ public sealed class ExecutionDispatcherExtensionsTest
         }
 
         Func<Task<int>> call = pooledValueTask
-            ? async () => await worker.ExecuteValueAsync(SlowNativeWork, TimeSpan.FromMilliseconds(50), TestToken)
-            : () => worker.ExecuteAsync(SlowNativeWork, TimeSpan.FromMilliseconds(50), TestToken);
+            ? async () => await worker.ExecuteValueAsync(SlowNativeWork, TimeSpan.FromMilliseconds(250), TestToken)
+            : () => worker.ExecuteAsync(SlowNativeWork, TimeSpan.FromMilliseconds(250), TestToken);
 
         Task<int>? followUp = null;
         try

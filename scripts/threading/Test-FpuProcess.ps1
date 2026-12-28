@@ -11,14 +11,28 @@ dotnet build $libraryProject -c $Configuration -f net472
 if ($LASTEXITCODE -ne 0) { throw 'Library net472 build failed.' }
 $libraryDll = (Resolve-Path (Join-Path $repo "src/AdaskoTheBeAsT.Interop.Threading/bin/$Configuration/net472/AdaskoTheBeAsT.Interop.Threading.dll")).Path
 
-# Locate Visual Studio vcvarsall.bat to compile the real 32-bit C fixture when installed.
-$vcvarsCandidates = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter 'vcvarsall.bat' -ErrorAction SilentlyContinue |
-    Select-Object -ExpandProperty FullName
-if (-not $vcvarsCandidates) {
-    throw 'MSVC vcvarsall.bat was not found; cannot compile real x86 native FPU fixture.'
+# Locate Visual Studio vcvarsall.bat via vswhere first (fast on CI runners) before falling back to a recursive search.
+$vcvars = $null
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+    $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not [string]::IsNullOrWhiteSpace($installation)) {
+        $candidate = Join-Path $installation 'VC\Auxiliary\Build\vcvarsall.bat'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            $vcvars = $candidate
+        }
+    }
 }
 
-$vcvars = $vcvarsCandidates | Select-Object -Last 1
+if (-not $vcvars) {
+    $vcvars = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter 'vcvarsall.bat' -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty FullName |
+        Select-Object -Last 1
+}
+
+if (-not $vcvars) {
+    throw 'MSVC vcvarsall.bat was not found; cannot compile real x86 native FPU fixture.'
+}
 New-Item -ItemType Directory -Force -Path $nativeOutDir | Out-Null
 try {
 $compileCmd = "`"$vcvars`" x86 && cl.exe /nologo /LD /O2 /GS- `"$nativeSource`" /Fe:`"$nativeDll`" /Fo:`"$nativeObj`""

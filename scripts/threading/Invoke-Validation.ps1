@@ -63,7 +63,7 @@ try {
                     @{ Tfm = 'net10.0'; Prefix = 'Microsoft.NETCore.App 10.' }
                 )) {
                     if ($x86Runtimes | Where-Object { $_.StartsWith($entry.Prefix, [System.StringComparison]::Ordinal) }) {
-                        Invoke-Checked dotnet @('build', $tests, '-c', $Configuration, '-f', $entry.Tfm, '-r', 'win-x86', '--no-restore')
+                        Invoke-Checked dotnet @('build', $tests, '-c', $Configuration, '-f', $entry.Tfm, '-r', 'win-x86')
                         $dll = Join-Path $repo "test/unit/AdaskoTheBeAsT.Interop.Threading.Test/bin/$Configuration/$($entry.Tfm)/win-x86/AdaskoTheBeAsT.Interop.Threading.Test.dll"
                         $env:DOTNET_ROOT = $x86DotnetDir
                         $env:DOTNET_HOST_PATH = $x86Dotnet

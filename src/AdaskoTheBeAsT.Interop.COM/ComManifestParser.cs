@@ -1183,7 +1183,11 @@ internal static class ComManifestParser
 
         internal static bool HasNumericVersionSuffix(string progId)
         {
+#if NET11_0_OR_GREATER
+            var lastDot = progId.LastIndexOf('.', StringComparison.Ordinal);
+#else
             var lastDot = progId.LastIndexOf('.');
+#endif
             if (lastDot < 0 || lastDot == progId.Length - 1)
             {
                 return false;
@@ -1216,11 +1220,18 @@ internal static class ComManifestParser
         internal void AddTypeLib(ManifestTypeLibEntry entry)
         {
             var key = entry.TlbId.ToString("N") + ":" + entry.Version;
+#if NET8_0_OR_GREATER
+            if (_typeLibsByKey.TryAdd(key, entry))
+            {
+                _typeLibs.Add(entry);
+            }
+#else
             if (!_typeLibsByKey.ContainsKey(key))
             {
                 _typeLibsByKey.Add(key, entry);
                 _typeLibs.Add(entry);
             }
+#endif
         }
 
         internal ParsedManifest? Build(out int errorCode)

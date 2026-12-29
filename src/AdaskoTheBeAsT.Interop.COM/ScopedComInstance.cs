@@ -48,10 +48,7 @@ public sealed class ScopedComInstance<T> : IDisposable
     public Lease Acquire()
     {
         VerifyLifetimeOperation();
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(nameof(ScopedComInstance<T>));
-        }
+        ThrowHelper.ThrowIfDisposed(_disposed, this);
 
         if (_retainedInstance is { } retained)
         {

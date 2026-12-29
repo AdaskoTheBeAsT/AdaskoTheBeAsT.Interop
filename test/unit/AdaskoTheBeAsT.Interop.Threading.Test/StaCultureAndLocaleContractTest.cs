@@ -138,30 +138,29 @@ public class StaCultureAndLocaleContractTest
     public async Task ResetAfterWorkItem_SkipsRedundantSetThreadLocaleWhenUnmutatedAsync()
     {
         var platform = new LocaleTrackingPlatform { CurrentLcid = EnUsLcid };
-        using (var scheduler = new SingleThreadedApartmentTaskScheduler(
-                   new SingleThreadedApartmentTaskSchedulerOptions
-                   {
-                       ThreadCulture = CultureInfo.InvariantCulture,
-                       WindowsThreadLocaleId = EnGbLcid,
-                       ResetThreadCultureAndLocaleAfterWorkItem = true,
-                   },
-                   platform,
-                   Budget))
-        {
-            // Clean work item does not touch LCID -> SetThreadLocale must not be re-invoked.
-            (await scheduler.RunAsync(() => 1, CancellationToken.None)).Should().Be(1);
-            platform.SetLocaleCalls.Should().Equal((uint)EnGbLcid);
+        using var scheduler = new SingleThreadedApartmentTaskScheduler(
+            new SingleThreadedApartmentTaskSchedulerOptions
+            {
+                ThreadCulture = CultureInfo.InvariantCulture,
+                WindowsThreadLocaleId = EnGbLcid,
+                ResetThreadCultureAndLocaleAfterWorkItem = true,
+            },
+            platform,
+            Budget);
 
-            // Poisoning work item mutates simulated LCID -> finally restores EnGbLcid.
-            await scheduler.RunAsync(
-                () =>
-                {
-                    platform.CurrentLcid = PlPlLcid;
-                    return 2;
-                },
-                CancellationToken.None);
-            platform.SetLocaleCalls.Should().Equal((uint)EnGbLcid, (uint)EnGbLcid);
-        }
+        // Clean work item does not touch LCID -> SetThreadLocale must not be re-invoked.
+        (await scheduler.RunAsync(() => 1, CancellationToken.None)).Should().Be(1);
+        platform.SetLocaleCalls.Should().Equal((uint)EnGbLcid);
+
+        // Poisoning work item mutates simulated LCID -> finally restores EnGbLcid.
+        await scheduler.RunAsync(
+            () =>
+            {
+                platform.CurrentLcid = PlPlLcid;
+                return 2;
+            },
+            CancellationToken.None);
+        platform.SetLocaleCalls.Should().Equal((uint)EnGbLcid, (uint)EnGbLcid);
     }
 
     [Fact]

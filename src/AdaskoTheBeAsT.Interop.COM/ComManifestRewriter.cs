@@ -377,9 +377,14 @@ public sealed class ComManifestRewriter
     {
         ThrowHelper.ThrowIfNullOrWhiteSpace(value, paramName);
 
+#if NET8_0_OR_GREATER
+        var containsParentSegment = value.Contains("..", StringComparison.Ordinal);
+#else
+        var containsParentSegment = value.IndexOf("..", StringComparison.Ordinal) >= 0;
+#endif
         if (string.Equals(value, ".", StringComparison.Ordinal)
             || string.Equals(value, "..", StringComparison.Ordinal)
-            || value.IndexOf("..", StringComparison.Ordinal) >= 0
+            || containsParentSegment
             || ComManifestParser.ContainsUnsafePathCharacters(value, allowDriveColon: false)
             || Path.IsPathRooted(value))
         {

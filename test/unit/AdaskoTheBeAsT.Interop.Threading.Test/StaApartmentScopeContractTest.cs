@@ -55,37 +55,35 @@ public class StaApartmentScopeContractTest
                     StaApartment.IsCurrentThreadSta(verifyNativeApartment: false).Should().BeTrue();
                     StaApartment.VerifyCurrentThreadSta(verifyNativeApartment: false);
 
-                    using (var comScope = StaApartment.EnterScope(initializeOle: false))
-                    {
-                        comScope.Affinity.IsCurrentThread.Should().BeTrue();
-                        StaApartment.IsCurrentThreadSta(verifyNativeApartment: true).Should().BeTrue();
-                        StaApartment.VerifyCurrentThreadSta(verifyNativeApartment: true);
+                    using var comScope = StaApartment.EnterScope(initializeOle: false);
+                    comScope.Affinity.IsCurrentThread.Should().BeTrue();
+                    StaApartment.IsCurrentThreadSta(verifyNativeApartment: true).Should().BeTrue();
+                    StaApartment.VerifyCurrentThreadSta(verifyNativeApartment: true);
 
 #pragma warning disable IDISP016, IDISP017 // Testing wrong-thread and idempotent repeated Dispose().
-                        var oleScope = StaApartment.EnterScope(initializeOle: true);
-                        try
-                        {
-                            oleScope.Affinity.OwningThreadId.Should().Be(Environment.CurrentManagedThreadId);
-                            StaApartment.IsCurrentThreadSta(verifyNativeApartment: true).Should().BeTrue();
+                    var oleScope = StaApartment.EnterScope(initializeOle: true);
+                    try
+                    {
+                        oleScope.Affinity.OwningThreadId.Should().Be(Environment.CurrentManagedThreadId);
+                        StaApartment.IsCurrentThreadSta(verifyNativeApartment: true).Should().BeTrue();
 
-                            Exception? crossThreadError = null;
-                            var wrongThread = new Thread(() => crossThreadError = Record.Exception(oleScope.Dispose))
-                            {
-                                IsBackground = true,
-                            };
-                            wrongThread.Start();
-                            wrongThread.Join();
-
-                            crossThreadError.Should().BeOfType<InvalidOperationException>()
-                                .Which.Message.Should().Contain(nameof(StaApartmentScope));
-                        }
-                        finally
+                        Exception? crossThreadError = null;
+                        var wrongThread = new Thread(() => crossThreadError = Record.Exception(oleScope.Dispose))
                         {
-                            oleScope.Dispose();
-                            oleScope.Dispose();
-                        }
-#pragma warning restore IDISP016, IDISP017
+                            IsBackground = true,
+                        };
+                        wrongThread.Start();
+                        wrongThread.Join();
+
+                        crossThreadError.Should().BeOfType<InvalidOperationException>()
+                            .Which.Message.Should().Contain(nameof(StaApartmentScope));
                     }
+                    finally
+                    {
+                        oleScope.Dispose();
+                        oleScope.Dispose();
+                    }
+#pragma warning restore IDISP016, IDISP017
                 }
                 catch (Exception ex)
                 {

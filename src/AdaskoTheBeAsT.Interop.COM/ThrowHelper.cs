@@ -4,11 +4,25 @@ using System.Runtime.CompilerServices;
 namespace AdaskoTheBeAsT.Interop.COM;
 
 /// <summary>
-/// Internal argument-validation helper. Uses <c>ArgumentNullException.ThrowIfNull</c> when available
-/// (net8.0+) and falls back to the classic <c>if-null/throw</c> pattern on .NET Framework.
+/// Internal validation helper. Uses <c>ArgumentNullException.ThrowIfNull</c>,
+/// <c>ArgumentException.ThrowIfNullOrWhiteSpace</c>, and <c>ObjectDisposedException.ThrowIf</c> when available
+/// (net8.0+) and falls back to classic explicit checks on .NET Framework.
 /// </summary>
 internal static class ThrowHelper
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void ThrowIfDisposed(bool condition, object instance)
+    {
+#if NET8_0_OR_GREATER
+        ObjectDisposedException.ThrowIf(condition, instance);
+#else
+        if (condition)
+        {
+            throw new ObjectDisposedException(instance.GetType().FullName);
+        }
+#endif
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #pragma warning disable S3236 // paramName is forwarded from the real caller, not the local 'argument' expression
     public static void ThrowIfNull<T>(T? argument, string paramName)

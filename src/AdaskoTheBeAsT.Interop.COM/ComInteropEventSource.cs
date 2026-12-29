@@ -25,7 +25,7 @@ internal sealed class ComInteropEventSource
     /// Singleton instance. EventSources are intended to be used as process-wide singletons.
     /// </summary>
 #pragma warning disable MA0069 // Non-constant static fields should not be visible
-    public static readonly ComInteropEventSource Log = new ComInteropEventSource();
+    public static readonly ComInteropEventSource Log = new();
 #pragma warning restore MA0069
 
     internal const int HandleLeakedEventId = 1;

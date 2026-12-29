@@ -111,25 +111,18 @@ internal sealed class TestWindow : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private readonly struct WindowClass
+    private readonly struct WindowClass(WindowProcedure procedure, IntPtr instance, string className)
     {
         public readonly uint Style;
-        public readonly WindowProcedure Procedure;
+        public readonly WindowProcedure Procedure = procedure;
         public readonly int ClassExtra;
         public readonly int WindowExtra;
-        public readonly IntPtr Instance;
+        public readonly IntPtr Instance = instance;
         public readonly IntPtr Icon;
         public readonly IntPtr Cursor;
         public readonly IntPtr Background;
         public readonly string? MenuName;
-        public readonly string ClassName;
-
-        public WindowClass(WindowProcedure procedure, IntPtr instance, string className)
-        {
-            Procedure = procedure;
-            Instance = instance;
-            ClassName = className;
-        }
+        public readonly string ClassName = className;
     }
 
     private static class NativeMethods

@@ -58,13 +58,8 @@ public class ActCtxWrongSizeExceptionTest
 
 #pragma warning disable CA1032, RCS1194, S3925 // Test helper exists only to invoke the protected serialization constructor.
     [Serializable]
-    private sealed class SerializableActCtxWrongSizeException : ActCtxWrongSizeException
-    {
-        public SerializableActCtxWrongSizeException(SerializationInfo info, StreamingContext context)
-            : base(info, context)
-        {
-        }
-    }
+    private sealed class SerializableActCtxWrongSizeException(SerializationInfo info, StreamingContext context)
+        : ActCtxWrongSizeException(info, context);
 #pragma warning restore CA1032, RCS1194, S3925
 #endif
 }

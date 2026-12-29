@@ -37,9 +37,7 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
         _onPendingCanceled = onPendingCanceled;
 
         _cancellationRegistration = cancellationToken.CanBeCanceled
-            ? cancellationToken.Register(
-                static (object? state) => ((StaWorkItem<T>)state!).OnCanceled(),
-                this)
+            ? cancellationToken.Register(OnCanceledCallback, this)
             : default;
     }
 
@@ -138,6 +136,9 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
 
         _cancellationRegistration.Dispose();
     }
+
+    private static void OnCanceledCallback(object? state)
+        => ((StaWorkItem<T>)state!).OnCanceled();
 
     private void OnCanceled()
     {

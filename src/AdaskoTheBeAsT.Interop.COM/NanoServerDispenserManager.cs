@@ -886,7 +886,8 @@ internal static class NanoServerDispenserManager
 
         e.MarkRel8(jnzOk);
         e.Emit(0xC7, 0x02, 0x00, 0x00, 0x00, 0x00);
-        e.Emit(0x53, 0x56);
+        e.Emit(0x53);
+        e.Emit(0x56);
 
         EmitClaimHolderSlotX86(e, dataPageAddr);
         EmitInitHolderAndAddRefDriverX86(e, holderVtblAddr);

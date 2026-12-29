@@ -119,36 +119,34 @@ public static class MutexHelper
         var mutexName = isGlobal ? $"Global\\{name}" : name;
         ValidateName(mutexName, allowPrefix: true);
 
-        using (var mutex = CreateMutex(mutexName))
+        using var mutex = CreateMutex(mutexName);
+        var hasHandle = false;
+        try
         {
-            var hasHandle = false;
             try
             {
-                try
+                hasHandle = mutex.WaitOne(timeout, exitContext: false);
+                if (!hasHandle)
                 {
-                    hasHandle = mutex.WaitOne(timeout, exitContext: false);
-                    if (!hasHandle)
-                    {
-                        throw new TimeoutException(
-                            $"Timeout waiting for exclusive access after {timeout}");
-                    }
+                    throw new TimeoutException(
+                        $"Timeout waiting for exclusive access after {timeout}");
                 }
-                catch (AbandonedMutexException ex)
-                {
-                    Trace.TraceWarning($"A named mutex was abandoned ({ex.GetType().Name}); protected state may require recovery.");
-
-                    // Log the fact the mutex was abandoned in another process, it will still get acquired.
-                    hasHandle = true;
-                }
-
-                return func();
             }
-            finally
+            catch (AbandonedMutexException ex)
             {
-                if (hasHandle)
-                {
-                    mutex.ReleaseMutex();
-                }
+                Trace.TraceWarning($"A named mutex was abandoned ({ex.GetType().Name}); protected state may require recovery.");
+
+                // Log the fact the mutex was abandoned in another process, it will still get acquired.
+                hasHandle = true;
+            }
+
+            return func();
+        }
+        finally
+        {
+            if (hasHandle)
+            {
+                mutex.ReleaseMutex();
             }
         }
     }

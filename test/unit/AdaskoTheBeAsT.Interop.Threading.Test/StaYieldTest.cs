@@ -1,6 +1,7 @@
 #if NET8_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
+using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Xunit;
@@ -27,20 +28,18 @@ public class StaYieldTest
     [Fact]
     public void SpinUntil_Returns_WhenConditionTrue()
     {
-#pragma warning disable ParallelChecker
         var y = new StaYield();
-        var flag = false;
+        var flag = 0;
 
         _ = Task.Run(
             async () =>
             {
                 await Task.Delay(50, TestContext.Current.CancellationToken);
-                flag = true;
+                Interlocked.Exchange(ref flag, 1);
             },
             TestContext.Current.CancellationToken);
-        y.SpinUntil(() => flag, TestContext.Current.CancellationToken, 5);
-        flag.Should().BeTrue();
-#pragma warning restore ParallelChecker
+        y.SpinUntil(() => Volatile.Read(ref flag) != 0, TestContext.Current.CancellationToken, 5);
+        Volatile.Read(ref flag).Should().Be(1);
     }
 
     [Fact]

@@ -6,54 +6,42 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// Immutable snapshot of thread-local COM rich error details captured from <c>IErrorInfo</c>
 /// (<c>oleaut32!GetErrorInfo</c>).
 /// </summary>
-public sealed class ComErrorInfo
+/// <param name="interfaceId">The interface identifier (<c>IErrorInfo::GetGUID</c>) that defined the error.</param>
+/// <param name="source">The ProgID or component source (<c>IErrorInfo::GetSource</c>).</param>
+/// <param name="description">The human-readable error description (<c>IErrorInfo::GetDescription</c>).</param>
+/// <param name="helpFile">Optional help file path (<c>IErrorInfo::GetHelpFile</c>).</param>
+/// <param name="helpContext">Optional help context identifier (<c>IErrorInfo::GetHelpContext</c>).</param>
+public sealed class ComErrorInfo(
+    Guid interfaceId,
+    string? source,
+    string? description,
+    string? helpFile,
+    uint helpContext)
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ComErrorInfo"/> class.
-    /// </summary>
-    /// <param name="interfaceId">The interface identifier (<c>IErrorInfo::GetGUID</c>) that defined the error.</param>
-    /// <param name="source">The ProgID or component source (<c>IErrorInfo::GetSource</c>).</param>
-    /// <param name="description">The human-readable error description (<c>IErrorInfo::GetDescription</c>).</param>
-    /// <param name="helpFile">Optional help file path (<c>IErrorInfo::GetHelpFile</c>).</param>
-    /// <param name="helpContext">Optional help context identifier (<c>IErrorInfo::GetHelpContext</c>).</param>
-    public ComErrorInfo(
-        Guid interfaceId,
-        string? source,
-        string? description,
-        string? helpFile,
-        uint helpContext)
-    {
-        InterfaceId = interfaceId;
-        Source = source;
-        Description = description;
-        HelpFile = helpFile;
-        HelpContext = helpContext;
-    }
-
     /// <summary>
     /// Gets the COM interface identifier (<c>IID</c>) associated with the error, or <see cref="Guid.Empty"/>.
     /// </summary>
-    public Guid InterfaceId { get; }
+    public Guid InterfaceId { get; } = interfaceId;
 
     /// <summary>
     /// Gets the error source string (typically the server's ProgID or module name), if provided.
     /// </summary>
-    public string? Source { get; }
+    public string? Source { get; } = source;
 
     /// <summary>
     /// Gets the human-readable error description reported by the COM server, if provided.
     /// </summary>
-    public string? Description { get; }
+    public string? Description { get; } = description;
 
     /// <summary>
     /// Gets the help file path associated with the error, if provided.
     /// </summary>
-    public string? HelpFile { get; }
+    public string? HelpFile { get; } = helpFile;
 
     /// <summary>
     /// Gets the help topic context ID associated with <see cref="HelpFile"/>.
     /// </summary>
-    public uint HelpContext { get; }
+    public uint HelpContext { get; } = helpContext;
 
     /// <summary>
     /// Formats a concise diagnostic summary combining <see cref="Source"/> and <see cref="Description"/>,

@@ -15,7 +15,7 @@ internal sealed class CapturingEventListener
         EnableEvents(target, EventLevel.Verbose);
     }
 
-    public EventWrittenEventArgs[] Events => _events.ToArray();
+    public EventWrittenEventArgs[] Events => [.. _events];
 
     protected override void OnEventWritten(EventWrittenEventArgs eventData)
     {

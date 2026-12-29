@@ -190,14 +190,9 @@ public class NativeLifetimeTest
 
     [ComVisible(true)]
     [ClassInterface(ClassInterfaceType.None)]
-    public sealed class ReleaseCallback : IReleaseCallback
+    public sealed class ReleaseCallback(Action<uint> callback) : IReleaseCallback
     {
-        private readonly Action<uint> _callback;
-
-        public ReleaseCallback(Action<uint> callback)
-        {
-            _callback = callback;
-        }
+        private readonly Action<uint> _callback = callback;
 
         public void OnReleased(uint threadId) => _callback(threadId);
     }

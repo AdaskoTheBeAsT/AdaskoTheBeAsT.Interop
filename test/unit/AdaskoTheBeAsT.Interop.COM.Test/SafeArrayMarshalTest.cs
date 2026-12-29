@@ -111,7 +111,7 @@ public class SafeArrayMarshalTest
         var szArray = new[] { 1.0, 2.0, 3.0 };
         SafeArrayMarshal.NormalizeVariantArray<double>(szArray).Should().BeSameAs(szArray);
 
-        IReadOnlyList<float> items = new[] { 10.5f, 20.5f, 30.5f };
+        IReadOnlyList<float> items = [10.5f, 20.5f, 30.5f];
         var oneBased = SafeArrayMarshal.CreateOneBasedArray(items);
         oneBased.GetLowerBound(0).Should().Be(1);
         oneBased.GetUpperBound(0).Should().Be(3);

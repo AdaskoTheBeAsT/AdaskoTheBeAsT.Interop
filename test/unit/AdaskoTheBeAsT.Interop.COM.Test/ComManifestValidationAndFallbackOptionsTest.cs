@@ -237,10 +237,8 @@ public class ComManifestValidationAndFallbackOptionsTest
                 }
 
                 Executor.Deactivate(externalScopeRes.Value!).Success.Should().BeTrue();
-                using (var postExternalKey = Registry.CurrentUser.OpenSubKey(clsidSubKeyPath))
-                {
-                    postExternalKey!.GetValue(name: null).Should().Be(externalEditValue);
-                }
+                using var postExternalKey = Registry.CurrentUser.OpenSubKey(clsidSubKeyPath);
+                postExternalKey!.GetValue(name: null).Should().Be(externalEditValue);
             }
             finally
             {
@@ -301,10 +299,8 @@ public class ComManifestValidationAndFallbackOptionsTest
                 concat.ConcatStrings("TypeLib ", "Loaded").Should().Be("TypeLib Loaded");
 
                 Executor.Deactivate(act.Value).Success.Should().BeTrue();
-                using (var removedTlbKey = Registry.CurrentUser.OpenSubKey(tlbKeyPath))
-                {
-                    removedTlbKey.Should().BeNull();
-                }
+                using var removedTlbKey = Registry.CurrentUser.OpenSubKey(tlbKeyPath);
+                removedTlbKey.Should().BeNull();
             }
             finally
             {

@@ -135,10 +135,7 @@ internal sealed class ComActivationScope : IComActivationScope
     {
         ThrowHelper.ThrowIfNull(comObject, nameof(comObject));
         ValidateOwnerThread("The COM activation scope can only track objects on the thread that activated it.");
-        if (IsReleased || IsReleasing)
-        {
-            throw new ObjectDisposedException(nameof(ComActivationScope));
-        }
+        ThrowHelper.ThrowIfDisposed(IsReleased || IsReleasing, this);
 
         TrackedObjects.Add(comObject);
     }
@@ -178,10 +175,7 @@ internal sealed class ComActivationScope : IComActivationScope
         try
         {
             ValidateOwnerThread("Pending messages must be pumped on the thread that activated the COM scope.");
-            if (IsReleased)
-            {
-                throw new ObjectDisposedException(nameof(ComActivationScope));
-            }
+            ThrowHelper.ThrowIfDisposed(IsReleased, this);
 
             NativeMethods.PumpPendingMessages(maxBatch);
             result.Success = true;
@@ -223,10 +217,7 @@ internal sealed class ComActivationScope : IComActivationScope
         try
         {
             ValidateOwnerThread("COM instances can only be created on the thread that activated the COM scope.");
-            if (IsReleased || IsReleasing)
-            {
-                throw new ObjectDisposedException(nameof(ComActivationScope));
-            }
+            ThrowHelper.ThrowIfDisposed(IsReleased || IsReleasing, this);
 
             if (moduleIndex < 0)
             {

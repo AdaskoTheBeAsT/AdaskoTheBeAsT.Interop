@@ -1,20 +1,62 @@
 # AdaskoTheBeAsT.Interop
 
-> A focused interop toolbox for dedicated-thread execution, native library isolation, and COM-friendly workloads.
+> A focused .NET interop monorepo for dedicated-thread execution, Windows STA/COM threading, native library isolation, and registration-free COM workloads.
+
+**Consolidated repository:** This repository hosts four independent package families (seven NuGet packages), each preserving its own package ID, assembly name, public namespace, and target framework matrix, published together under unified `vX.Y.Z` releases starting at `6.0.0`.
+
+[![NuGet Execution](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.svg?label=Execution&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)
+[![NuGet DI](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.svg?label=Execution.DI&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)
+[![NuGet Hosting](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.Hosting.svg?label=Execution.Hosting&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)
+[![NuGet AspNetCore](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.AspNetCore.svg?label=Execution.AspNetCore&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/)
+[![NuGet Threading](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Threading.svg?label=Threading&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/)
+[![NuGet Unmanaged](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Unmanaged.svg?label=Unmanaged&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/)
+[![NuGet COM](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.COM.svg?label=COM&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+![TFMs](https://img.shields.io/badge/TFMs-net11.0%20%7C%20net10.0%20%7C%20net4.7.2%E2%80%93net4.8.1-512BD4?logo=dotnet)
+![Warnings](https://img.shields.io/badge/warnings--as--errors-on-green)
+![Deterministic](https://img.shields.io/badge/deterministic%20build-on-blue)
+
+## Package Families
+
+| Family | Package(s) | Version | Release Tag | Platforms | Documentation |
+| --- | --- | --- | --- | --- | --- |
+| **Execution** | [`AdaskoTheBeAsT.Interop.Execution`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)<br/>[`AdaskoTheBeAsT.Interop.Execution.DependencyInjection`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)<br/>[`AdaskoTheBeAsT.Interop.Execution.Hosting`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)<br/>[`AdaskoTheBeAsT.Interop.Execution.AspNetCore`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/) (`net11.0;net10.0`) | `6.0.0` | `vX.Y.Z` | Cross-platform (STA on Windows) | Below, [`CHANGELOG.md`](./CHANGELOG.md), [`docs/adr/`](docs/adr/README.md) |
+| **Threading** | [`AdaskoTheBeAsT.Interop.Threading`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/) | `6.0.0` | `vX.Y.Z` | Windows (portable timeout/affinity subset on Linux) | [`docs/threading/README.md`](docs/threading/README.md), [`CHANGELOG.md`](docs/threading/CHANGELOG.md), [`MIGRATION.md`](docs/threading/MIGRATION.md) |
+| **Unmanaged** | [`AdaskoTheBeAsT.Interop.Unmanaged`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/) | `6.0.0` | `vX.Y.Z` | Windows, Linux, macOS | [`docs/unmanaged/README.md`](docs/unmanaged/README.md), [`CHANGELOG.md`](docs/unmanaged/CHANGELOG.md), [`MIGRATION.md`](docs/unmanaged/MIGRATION.md) |
+| **COM** | [`AdaskoTheBeAsT.Interop.COM`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/) | `6.0.0` | `vX.Y.Z` | Windows (`AnyCPU` managed library; Nano Server 2025 fallback) | [`docs/com/README.md`](docs/com/README.md), [`CHANGELOG.md`](docs/com/CHANGELOG.md), [`MIGRATION.md`](docs/com/MIGRATION.md) |
+
+### Install
+
+```powershell
+# Execution family
+dotnet add package AdaskoTheBeAsT.Interop.Execution
+dotnet add package AdaskoTheBeAsT.Interop.Execution.DependencyInjection
+dotnet add package AdaskoTheBeAsT.Interop.Execution.Hosting
+dotnet add package AdaskoTheBeAsT.Interop.Execution.AspNetCore
+
+# Companion interop packages (zero cross-family dependencies)
+dotnet add package AdaskoTheBeAsT.Interop.Threading
+dotnet add package AdaskoTheBeAsT.Interop.Unmanaged
+dotnet add package AdaskoTheBeAsT.Interop.COM
+```
+
+### Solutions & Repository Layout
+
+- **`AdaskoTheBeAsT.Interop.slnx`** — Full Windows managed solution (all 7 `src/` packages + all 8 `test/` projects, including Windows COM and native CMake/MSVC fixtures).
+- **`AdaskoTheBeAsT.Interop.Portable.slnx`** — Cross-platform managed solution for Linux/macOS (all 7 `src/` packages + 7 portable test projects, excluding Windows-only `COM.Test`).
+- **`native/NativeCOM/NativeCOM.slnx`** — Standalone Visual C++ ATL solution for the `NativeCOM` Windows test fixture.
+- **`samples/`** — `MutexProbe`, `StaService`, and `NativeSmoke` (including Trimmed and NativeAOT smoke modes).
+- **`benchmarks/`** — `Threading.Benchmarks` and `CallbackBenchmarks`.
+- **`scripts/`** — Validation, CI, and release allowlist scripts under `scripts/ci/`, `scripts/threading/`, and `scripts/unmanaged/`.
+
+---
+
+## Execution Family (`6.0.0`)
 
 **New in 3.1:** Use `ExecutionPoolConfiguration.IsValid` in your options validation
 and `ConfigureStaPool` in the hosted pool callback. Pass your own worker limit and
 keep any custom stack size, startup hooks, or deadline application in your integration.
 See [ADR 0021](docs/adr/0021-hosted-pool-configuration.md).
-
-[![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.svg?label=AdaskoTheBeAsT.Interop.Execution&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)
-[![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.svg?label=Execution.DependencyInjection&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)
-[![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.Hosting.svg?label=Execution.Hosting&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)
-[![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.AspNetCore.svg?label=Execution.AspNetCore&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-![TFMs](https://img.shields.io/badge/TFMs-net11.0%20%7C%20net10.0%20%7C%20net4.7.2%E2%80%93net4.8.1-512BD4?logo=dotnet)
-![Warnings](https://img.shields.io/badge/warnings--as--errors-on-green)
-![Deterministic](https://img.shields.io/badge/deterministic%20build-on-blue)
 
 ### 🔬 Code quality — SonarCloud
 
@@ -759,8 +801,13 @@ Pool consumers observe the same contract aggregated: `IsAnyFaulted`, `WorkerFaul
 ## 🧪 Build and test
 
 ```powershell
+# Windows (all 7 packages + 8 test suites, requires CMake and VS C++ tools for native fixtures)
 dotnet build .\AdaskoTheBeAsT.Interop.slnx
 dotnet test --solution .\AdaskoTheBeAsT.Interop.slnx --no-build
+
+# Linux / cross-platform portable solution (all 7 packages + 7 portable test suites)
+dotnet build .\AdaskoTheBeAsT.Interop.Portable.slnx
+dotnet test --solution .\AdaskoTheBeAsT.Interop.Portable.slnx --no-build
 ```
 
 | Project | Role |
@@ -770,8 +817,11 @@ dotnet test --solution .\AdaskoTheBeAsT.Interop.slnx --no-build
 | `test/unit/AdaskoTheBeAsT.Interop.Execution.Hosting.Test` | 🏗️ `IHostedService` start/stop lifecycle, idempotent registration/shutdown, startup option validation, worker/pool `IHealthCheck` transitions. |
 | `test/unit/AdaskoTheBeAsT.Interop.Execution.AspNetCore.Test` | 🌐 Minimal API `TestServer` filter/exception-handler status mappings (`200`/`400`/`499`/`503`), strict source-generated `/api/diagnostics` under faults, and `/healthz` + `/readyz` probes (`net11.0;net10.0`). |
 | `test/integ/AdaskoTheBeAsT.Interop.Execution.IntegrationTest` | 🤝 Multi-threaded submission, STA on Windows, reentrant dispose, multi-pool contextual session recycling, zero-alloc `ValueTask`, snapshot surface, scoped diagnostics. |
+| `test/unit/AdaskoTheBeAsT.Interop.Threading.Test` | 🧵 Windows STA scheduler, named mutexes, cooperative timeouts, culture/locale hygiene, FPU hygiene (portable subset runs on Linux). |
+| `test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test` | ⚙️ Cross-platform CMake native fixtures (`test/native/unmanaged/`), loader/export lookup, delegate pinning, PE image editing, IAT patching, isolated library sets, and execution guards. |
+| `test/unit/AdaskoTheBeAsT.Interop.COM.Test` | 🏢 Windows x86/x64 registration-free COM activation contexts, `NativeLifetimeProbe`, Nano Server fallback/W^X shims, manifest rewriter, and scoped COM ownership. |
 
-The four core test projects target `net11.0`, `net10.0`, `net481`, `net48`, and `net472`, and `Execution.AspNetCore.Test` targets `net11.0` and `net10.0`.
+All multi-targeted library and test projects target `net11.0`, `net10.0`, `net481`, `net48`, and `net472`, while `Execution.AspNetCore` and `Execution.AspNetCore.Test` target `net11.0` and `net10.0`.
 
 ---
 

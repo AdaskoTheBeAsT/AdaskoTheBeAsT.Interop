@@ -30,16 +30,189 @@ jobs:
     secrets:
       sonar_token: ${{ secrets.SONAR_TOKEN }}
 
+  windows-validation:
+    name: Windows Release, x86, Native Smoke, and Allowlist
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      ContinuousIntegrationBuild: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET SDKs
+        uses: AdaskoTheBeAsT/github-actions/.github/actions/dotnet/setup-dotnet-sdks@v2
+        with:
+          dotnet_versions: ${{ vars.DOTNET_VERSIONS || '10.0.x,11.0.x' }}
+          use_global_json: true
+
+      - name: Install 32-bit .NET runtimes for x86 validation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $x86Root = Join-Path $env:RUNNER_TEMP 'dotnet-x86'
+          New-Item -ItemType Directory -Force -Path $x86Root | Out-Null
+          $installScript = Join-Path $env:RUNNER_TEMP 'dotnet-install.ps1'
+          Invoke-WebRequest -Uri 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installScript
+          & $installScript -Channel 10.0 -Runtime dotnet -Architecture x86 -InstallDir $x86Root
+          & $installScript -Channel 11.0 -Runtime dotnet -Architecture x86 -InstallDir $x86Root
+          "DOTNET_ROOT_X86=$x86Root" >> $env:GITHUB_ENV
+
+      - name: Restore and strict Release build (Windows)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet restore AdaskoTheBeAsT.Interop.slnx
+          dotnet build AdaskoTheBeAsT.Interop.slnx `
+            --no-restore `
+            --configuration Release `
+            --no-incremental `
+            -t:Rebuild `
+            -p:TreatWarningsAsErrors=true `
+            -p:ContinuousIntegrationBuild=true
+
+      - name: Run full Windows x64 Release tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet test --solution AdaskoTheBeAsT.Interop.slnx `
+            --configuration Release `
+            --no-build `
+            --verbosity minimal
+
+      - name: Verify packed packages, allowlist, and deterministic build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [xml]$props = Get-Content -LiteralPath 'Directory.Build.props'
+          $version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+          $stageDir = Join-Path $env:RUNNER_TEMP 'staged-nupkgs'
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          dotnet pack AdaskoTheBeAsT.Interop.slnx `
+            --no-restore `
+            --no-build `
+            --configuration Release `
+            -o $stageDir
+          & scripts/ci/Verify-ReleasePackages.ps1 -Tag "v$version" -PackageDirectory $stageDir -FailOnUnknownTag
+          & scripts/unmanaged/Validate-Package.ps1 -Directory $stageDir
+          & scripts/unmanaged/Verify-DeterministicBuild.ps1
+          & scripts/ci/Test-ReleaseAllowlist.ps1
+
+      - name: Run Windows x86 validation (Threading + FPU, COM, Unmanaged)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & scripts/ci/Invoke-WindowsX86Validation.ps1 -Configuration Release
+
+      - name: Run Threading STA sample and two-process mutex harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project samples/StaService/StaService.csproj --configuration Release
+          & scripts/threading/Test-MutexProcesses.ps1 -Configuration Release
+
+      - name: Run Unmanaged NativeSmoke (Release, Trimmed, NativeAOT)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & scripts/ci/Invoke-NativeSmokeValidation.ps1 -Configuration Release
+
+  linux-portable:
+    name: Linux Portable Build, Tests, and Native Smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ContinuousIntegrationBuild: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
+
+      - name: Ensure native CMake and NativeAOT prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v cmake >/dev/null 2>&1 || ! command -v clang >/dev/null 2>&1 || ! dpkg -s zlib1g-dev >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends cmake build-essential clang zlib1g-dev
+          fi
+
+      - name: Setup .NET SDKs
+        uses: AdaskoTheBeAsT/github-actions/.github/actions/dotnet/setup-dotnet-sdks@v2
+        with:
+          dotnet_versions: ${{ vars.DOTNET_VERSIONS || '10.0.x,11.0.x' }}
+          use_global_json: true
+
+      - name: Restore and strict Release build (Portable)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet restore AdaskoTheBeAsT.Interop.Portable.slnx
+          dotnet build AdaskoTheBeAsT.Interop.Portable.slnx `
+            --no-restore `
+            --configuration Release `
+            --no-incremental `
+            -t:Rebuild `
+            -p:TreatWarningsAsErrors=true `
+            -p:ContinuousIntegrationBuild=true
+
+      - name: Run modern-target tests on Linux (net11.0, net10.0)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($tfm in @('net11.0', 'net10.0')) {
+            dotnet test --solution AdaskoTheBeAsT.Interop.Portable.slnx `
+              --configuration Release `
+              --no-build `
+              --framework $tfm `
+              --verbosity minimal
+          }
+
+      - name: Run Linux NativeSmoke (Release, Trimmed, NativeAOT)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & scripts/ci/Invoke-NativeSmokeValidation.ps1 -Configuration Release
+
+      - name: Run release allowlist rehearsal on Linux
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & scripts/ci/Test-ReleaseAllowlist.ps1
+
   publish:
-    needs: build
+    needs: [build, windows-validation, linux-portable]
     if: needs.build.outputs.is_lightweight_tag == 'true'
-    runs-on: ${{ vars.RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNS_ON || 'windows-latest' }}
     permissions:
       contents: read
       id-token: write
     steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Download NuGet packages artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.build.outputs.nuget_artifact_name }}
+          path: artifacts/nuget
+
+      - name: Verify release tag and 7-package allowlist
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & scripts/ci/Verify-ReleasePackages.ps1 `
+            -Tag "${{ github.ref }}" `
+            -PackageDirectory "artifacts/nuget" `
+            -FailOnUnknownTag
+
       - name: Publish NuGet packages
         uses: AdaskoTheBeAsT/github-actions/.github/actions/dotnet/publish-nuget-packages@v2
         with:
-          artifact_name: ${{ needs.build.outputs.nuget_artifact_name }}
+          package_output_directory: artifacts/nuget
           nuget_user: ${{ secrets.NUGET_USER }}

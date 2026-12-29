@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <LangVersion>15.0</LangVersion>
+    <TargetFrameworks>net11.0;net10.0;net481;net48;net472</TargetFrameworks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\AdaskoTheBeAsT.Interop.Unmanaged\AdaskoTheBeAsT.Interop.Unmanaged.csproj"
+                      GlobalPropertiesToRemove="PlatformTarget;RuntimeIdentifier" />
+  </ItemGroup>
+
+  <Import Project="..\..\native\unmanaged\NativeFixture.targets" />
+</Project>

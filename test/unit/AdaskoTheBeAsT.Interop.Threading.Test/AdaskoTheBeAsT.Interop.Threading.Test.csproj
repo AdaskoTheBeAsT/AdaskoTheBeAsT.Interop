@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0;net481;net48;net472</TargetFrameworks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);IDE0039;SA1121</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\AdaskoTheBeAsT.Interop.Threading\AdaskoTheBeAsT.Interop.Threading.csproj"
+                      GlobalPropertiesToRemove="PlatformTarget;RuntimeIdentifier" />
+  </ItemGroup>
+
+  <!-- Native tests are a separate host-selected suite, not failed "skip" helpers.
+       Linux runs only portable timeout and thread-affinity contracts, without touching Win32. -->
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <Compile Remove="**/*.cs" />
+    <Compile Include="TaskExtension*.cs" />
+    <Compile Include="ThreadAffinity*.cs" />
+    <Compile Include="ThreadCultureScopePortable*.cs" />
+  </ItemGroup>
+
+</Project>

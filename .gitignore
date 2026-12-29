@@ -429,3 +429,19 @@ baseline/build.log
 !.sarif/.gitkeep
 **/[Tt]est[Rr]esult*/
 
+# JetBrains Rider cache/options directory
+.idea/
+
+# Code coverage output
+coverage.xml
+coverage-report/
+coverage-intermediate/
+
+# Keep the NativeCOM x64/Debug and x86/Debug test fixture payloads tracked.
+!/native/NativeCOM/x64/
+!/native/NativeCOM/x64/Debug/
+!/native/NativeCOM/x64/Debug/**
+!/native/NativeCOM/x86/
+!/native/NativeCOM/x86/Debug/
+!/native/NativeCOM/x86/Debug/**
+

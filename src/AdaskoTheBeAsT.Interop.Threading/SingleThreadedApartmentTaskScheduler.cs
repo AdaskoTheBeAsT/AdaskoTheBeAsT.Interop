@@ -443,7 +443,8 @@ public sealed class SingleThreadedApartmentTaskScheduler : ICooperativeStaTaskSc
         var item = new StaWorkItem<T>(
             () => ExecuteWork(work, id, admitted, linked.Token),
             linked.Token,
-            () => RemoveCanceled(node, id));
+            () => RemoveCanceled(node, id),
+            callerToken);
         node.Value = item;
         if (!item.Task.IsCompleted)
         {

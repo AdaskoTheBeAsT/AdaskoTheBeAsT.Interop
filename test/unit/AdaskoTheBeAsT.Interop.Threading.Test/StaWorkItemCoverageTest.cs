@@ -37,6 +37,68 @@ public class StaWorkItemCoverageTest
     }
 
     [Fact]
+    public async Task Execute_CallerTokenCanceledBeforeLinkedTokenPropagation_SurfacesCanceledAsync()
+    {
+        using var linked = new CancellationTokenSource();
+        using var caller = new CancellationTokenSource();
+
+        // Simulate CancellationTokenSource.CancelAsync() marking caller.Token canceled
+        // before its asynchronous thread-pool callback propagates to the linked token.
+        var returnedItem = new StaWorkItem<int>(
+            () =>
+            {
+                caller.Cancel();
+                return 123;
+            },
+            linked.Token,
+            onPendingCanceled: null,
+            caller.Token);
+
+        returnedItem.Execute();
+        returnedItem.Task.IsCanceled.Should().BeTrue();
+#pragma warning disable VSTHRD003
+        var returnedError = await Record.ExceptionAsync(async () => await returnedItem.Task);
+#pragma warning restore VSTHRD003
+        returnedError.Should().BeAssignableTo<OperationCanceledException>()
+            .Which.CancellationToken.Should().Be(caller.Token);
+
+        var preCanceledInvoked = false;
+        var preCanceledItem = new StaWorkItem<int>(
+            () =>
+            {
+                preCanceledInvoked = true;
+                return 1;
+            },
+            linked.Token,
+            onPendingCanceled: null,
+            caller.Token);
+
+        preCanceledItem.Execute();
+        preCanceledInvoked.Should().BeFalse();
+        preCanceledItem.Task.IsCanceled.Should().BeTrue();
+
+        using var callerForThrow = new CancellationTokenSource();
+        var throwingItem = new StaWorkItem<int>(
+            () =>
+            {
+                callerForThrow.Cancel();
+                callerForThrow.Token.ThrowIfCancellationRequested();
+                return 0;
+            },
+            linked.Token,
+            onPendingCanceled: null,
+            callerForThrow.Token);
+
+        throwingItem.Execute();
+        throwingItem.Task.IsCanceled.Should().BeTrue();
+#pragma warning disable VSTHRD003
+        var thrownError = await Record.ExceptionAsync(async () => await throwingItem.Task);
+#pragma warning restore VSTHRD003
+        thrownError.Should().BeAssignableTo<OperationCanceledException>()
+            .Which.CancellationToken.Should().Be(callerForThrow.Token);
+    }
+
+    [Fact]
     public async Task RunAsync_TokenCanceledDuringWork_DelegateIgnores_SurfacesCanceledAsync()
     {
         using var scheduler = new SingleThreadedApartmentTaskScheduler();

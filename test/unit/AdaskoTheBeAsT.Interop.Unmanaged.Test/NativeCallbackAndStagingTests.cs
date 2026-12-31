@@ -252,23 +252,37 @@ public class NativeCallbackAndStagingTests
         coordinator.PendingOperations.Should().Be(0);
 
         // Concurrent Shutdown joins an in-flight shutdown sequence and returns the cached result
-        using var enteredClose = new ManualResetEventSlim(initialState: false);
+        var enteredClose = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var joinedStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowCloseFinish = new ManualResetEventSlim(initialState: false);
         var ct = Xunit.TestContext.Current.CancellationToken;
 
-        var firstShutdown = Task.Run(
+        var firstShutdown = Task.Factory.StartNew(
             () => coordinator.Shutdown(
-                TimeSpan.FromSeconds(5),
+                TimeSpan.FromSeconds(15),
                 onNativeClose: () =>
                 {
-                    enteredClose.Set();
-                    allowCloseFinish.Wait(TimeSpan.FromSeconds(5), ct);
+                    _ = enteredClose.TrySetResult(result: true);
+                    _ = allowCloseFinish.Wait(TimeSpan.FromSeconds(15), ct);
                 }),
-            ct);
+            ct,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
 
-        enteredClose.Wait(TimeSpan.FromSeconds(5), ct).Should().BeTrue();
+        (await enteredClose.Task).Should().BeTrue();
 
-        var joinedShutdown = Task.Run(() => coordinator.Shutdown(TimeSpan.FromSeconds(5)), ct);
+        var joinedShutdown = Task.Factory.StartNew(
+            () =>
+            {
+                _ = joinedStarted.TrySetResult(result: true);
+                return coordinator.Shutdown(TimeSpan.FromSeconds(15));
+            },
+            ct,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+
+        (await joinedStarted.Task).Should().BeTrue();
+        await Task.Delay(TimeSpan.FromMilliseconds(25), ct);
         allowCloseFinish.Set();
 
         var r1 = await firstShutdown;
@@ -357,7 +371,9 @@ public class NativeCallbackAndStagingTests
         badMax.Should().Throw<ArgumentOutOfRangeException>();
         Action badIndex = () => _ = NativeDirectoryStaging.FormatWorkerDirectoryPath("base", workerIndex: 100, maxWorkerIndex: 99);
         badIndex.Should().Throw<ArgumentOutOfRangeException>();
-        NativeDirectoryStaging.FormatWorkerDirectoryPath(@"C:\workers\", workerIndex: 3).Should().Be(@"C:\workers_03");
+        var baseDir = Path.Combine("base", "workers");
+        NativeDirectoryStaging.FormatWorkerDirectoryPath(baseDir + Path.DirectorySeparatorChar, workerIndex: 3)
+            .Should().Be(baseDir + "_03");
 
         // SyncFileIfChanged & SyncDirectoryIfChanged validation and missing branches
         Action emptySrc = () => _ = NativeDirectoryStaging.SyncFileIfChanged(" ", "dest.bin");

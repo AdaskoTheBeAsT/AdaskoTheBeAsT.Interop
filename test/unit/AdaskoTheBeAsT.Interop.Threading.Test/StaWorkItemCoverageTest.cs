@@ -50,8 +50,8 @@ public class StaWorkItemCoverageTest
                 caller.Cancel();
                 return 123;
             },
-            linked.Token,
             onPendingCanceled: null,
+            linked.Token,
             caller.Token);
 
         returnedItem.Execute();
@@ -69,8 +69,8 @@ public class StaWorkItemCoverageTest
                 preCanceledInvoked = true;
                 return 1;
             },
-            linked.Token,
             onPendingCanceled: null,
+            linked.Token,
             caller.Token);
 
         preCanceledItem.Execute();
@@ -85,8 +85,8 @@ public class StaWorkItemCoverageTest
                 callerForThrow.Token.ThrowIfCancellationRequested();
                 return 0;
             },
-            linked.Token,
             onPendingCanceled: null,
+            linked.Token,
             callerForThrow.Token);
 
         throwingItem.Execute();
@@ -246,8 +246,8 @@ public class StaWorkItemCoverageTest
         var payload = new object();
         var item = new StaWorkItem<int>(
             static () => throw new InvalidOperationException("Canceled work must not execute."),
-            token,
-            () => GC.KeepAlive(payload));
+            () => GC.KeepAlive(payload),
+            token);
         return (item, new WeakReference(payload));
     }
 }

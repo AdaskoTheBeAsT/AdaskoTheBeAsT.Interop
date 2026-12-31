@@ -442,8 +442,8 @@ public sealed class SingleThreadedApartmentTaskScheduler : ICooperativeStaTaskSc
         var node = new LinkedListNode<IStaWorkItem>(null!);
         var item = new StaWorkItem<T>(
             () => ExecuteWork(work, id, admitted, linked.Token),
-            linked.Token,
             () => RemoveCanceled(node, id),
+            linked.Token,
             callerToken);
         node.Value = item;
         if (!item.Task.IsCompleted)

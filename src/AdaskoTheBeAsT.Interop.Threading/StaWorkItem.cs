@@ -34,8 +34,8 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
 
     public StaWorkItem(
         Func<T?> work,
-        CancellationToken cancellationToken,
         Action? onPendingCanceled = null,
+        CancellationToken cancellationToken = default,
         CancellationToken callerCancellationToken = default)
     {
         _work = work ?? throw new ArgumentNullException(nameof(work));

@@ -18,6 +18,10 @@ public static partial class NativeByteString
     private const int MaxShortStringPayloadBytes = 255;
     private const int MaxShortStringBufferBytes = MaxShortStringPayloadBytes + 1;
     private const byte SpaceByte = 0x20;
+#if NET10_0_OR_GREATER
+    private const string NullTerminatedSpanMinLengthMessage = "Null-terminated destination span must have length >= 1.";
+#endif
+    private const string EmbeddedNulCharacterMessage = "String value cannot contain embedded NUL characters.";
 
     private static readonly UTF8Encoding _strictUtf8 = new(
         encoderShouldEmitUTF8Identifier: false,
@@ -117,7 +121,7 @@ public static partial class NativeByteString
             throw new ArgumentOutOfRangeException(
                 nameof(destination),
                 0,
-                "Null-terminated destination span must have length >= 1.");
+                NullTerminatedSpanMinLengthMessage);
         }
 
         ValidateAsciiCharactersNoEmbeddedNull(value);
@@ -265,7 +269,7 @@ public static partial class NativeByteString
             throw new ArgumentOutOfRangeException(
                 nameof(destination),
                 0,
-                "Null-terminated destination span must have length >= 1.");
+                NullTerminatedSpanMinLengthMessage);
         }
 
         ValidateLatin1CharactersNoEmbeddedNull(value);
@@ -438,7 +442,7 @@ public static partial class NativeByteString
             throw new ArgumentOutOfRangeException(
                 nameof(destination),
                 0,
-                "Null-terminated destination span must have length >= 1.");
+                NullTerminatedSpanMinLengthMessage);
         }
 
         var maxPayload = destination.Length - 1;
@@ -518,7 +522,7 @@ public static partial class NativeByteString
             throw new ArgumentOutOfRangeException(
                 nameof(destination),
                 0,
-                "Null-terminated destination span must have length >= 1.");
+                NullTerminatedSpanMinLengthMessage);
         }
 
         var maxPayload = destination.Length - 1;
@@ -644,7 +648,7 @@ public static partial class NativeByteString
             throw new ArgumentOutOfRangeException(
                 nameof(destination),
                 0,
-                "Null-terminated destination span must have length >= 1.");
+                NullTerminatedSpanMinLengthMessage);
         }
 
         ValidateNoEmbeddedNull(value);
@@ -1241,7 +1245,7 @@ public static partial class NativeByteString
             throw new ArgumentOutOfRangeException(
                 nameof(destination),
                 0,
-                "Null-terminated destination span must have length >= 1.");
+                NullTerminatedSpanMinLengthMessage);
         }
 
         ValidateNoEmbeddedNull(value);
@@ -1356,7 +1360,7 @@ public static partial class NativeByteString
             if (value[i] == '\0')
             {
                 throw new ArgumentException(
-                    "String value cannot contain embedded NUL characters.",
+                    EmbeddedNulCharacterMessage,
                     paramName ?? nameof(value));
             }
         }
@@ -1376,7 +1380,7 @@ public static partial class NativeByteString
         if (value.IndexOf('\0') >= 0)
         {
             throw new ArgumentException(
-                "String value cannot contain embedded NUL characters.",
+                EmbeddedNulCharacterMessage,
                 paramName ?? nameof(value));
         }
     }
@@ -1473,7 +1477,7 @@ public static partial class NativeByteString
             var ch = value[i];
             if (ch == '\0')
             {
-                throw new ArgumentException("String value cannot contain embedded NUL characters.", nameof(value));
+                throw new ArgumentException(EmbeddedNulCharacterMessage, nameof(value));
             }
 
             if (ch > 0x7F)
@@ -1493,7 +1497,7 @@ public static partial class NativeByteString
             var ch = value[i];
             if (ch == '\0')
             {
-                throw new ArgumentException("String value cannot contain embedded NUL characters.", nameof(value));
+                throw new ArgumentException(EmbeddedNulCharacterMessage, nameof(value));
             }
 
             if (ch > 0x7F)
@@ -1513,7 +1517,7 @@ public static partial class NativeByteString
             var ch = value[i];
             if (ch == '\0')
             {
-                throw new ArgumentException("String value cannot contain embedded NUL characters.", nameof(value));
+                throw new ArgumentException(EmbeddedNulCharacterMessage, nameof(value));
             }
 
             if (ch > 0xFF)
@@ -1535,7 +1539,7 @@ public static partial class NativeByteString
             var ch = value[i];
             if (ch == '\0')
             {
-                throw new ArgumentException("String value cannot contain embedded NUL characters.", nameof(value));
+                throw new ArgumentException(EmbeddedNulCharacterMessage, nameof(value));
             }
 
             if (ch > 0xFF)
@@ -1640,7 +1644,7 @@ public static partial class NativeByteString
         var ch = value[index];
         if (ch == '\0')
         {
-            throw new ArgumentException("String value cannot contain embedded NUL characters.", nameof(value));
+            throw new ArgumentException(EmbeddedNulCharacterMessage, nameof(value));
         }
 
         if (ch <= 0x7F)
@@ -1685,7 +1689,7 @@ public static partial class NativeByteString
         var ch = value[index];
         if (ch == '\0')
         {
-            throw new ArgumentException("String value cannot contain embedded NUL characters.", nameof(value));
+            throw new ArgumentException(EmbeddedNulCharacterMessage, nameof(value));
         }
 
         if (ch <= 0x7F)

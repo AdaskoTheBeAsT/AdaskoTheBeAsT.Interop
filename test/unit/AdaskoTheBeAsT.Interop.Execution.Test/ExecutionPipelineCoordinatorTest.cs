@@ -125,9 +125,9 @@ public sealed class ExecutionPipelineCoordinatorTest
         await awaitBounded.Should().ThrowAsync<OperationCanceledException>();
 
         // Sync Dispose() with TimeSpan.Zero intentionally tested inside async test to verify timeout wait abandonment.
-#pragma warning disable VSTHRD103, S6966
+#pragma warning disable VSTHRD103, S6966, MA0042
         coordinator.Dispose();
-#pragma warning restore VSTHRD103, S6966
+#pragma warning restore VSTHRD103, S6966, MA0042
         full.IsCompleted.Should().BeFalse();
 
         releaseTeardown.TrySetResult(true);
@@ -159,13 +159,13 @@ public sealed class ExecutionPipelineCoordinatorTest
         Action tryEnter = () => _ = coordinator.TryEnter(out _);
         Action shutdown = () => _ = coordinator.ShutdownAsync(cancellationToken: TestToken);
         Action dispose = coordinator.Dispose;
-        Action disposeAsync = () => _ = coordinator.DisposeAsync();
+        Func<Task> disposeAsync = () => coordinator.DisposeAsync().AsTask();
 
         enter.Should().Throw<InvalidOperationException>();
         tryEnter.Should().Throw<InvalidOperationException>();
         shutdown.Should().Throw<InvalidOperationException>();
         dispose.Should().Throw<InvalidOperationException>();
-        disposeAsync.Should().Throw<InvalidOperationException>();
+        await disposeAsync.Should().ThrowAsync<InvalidOperationException>();
 
         reentrant = false;
         await coordinator.ShutdownAsync(cancellationToken: TestToken);

@@ -61,11 +61,11 @@ public class NativeUtf8ViewAndInputTests
         nullView.GetHashCode().Should().NotBe(emptyView.GetHashCode());
 
         // SequenceEqual compares byte content only
-        nullView.SequenceEqual(Array.Empty<byte>()).Should().BeTrue();
-        emptyView.SequenceEqual(Array.Empty<byte>()).Should().BeTrue();
+        nullView.SequenceEqual((byte[])[]).Should().BeTrue();
+        emptyView.SequenceEqual((byte[])[]).Should().BeTrue();
 #if NET10_0_OR_GREATER
-        nullView.SequenceEqual(ReadOnlySpan<byte>.Empty).Should().BeTrue();
-        emptyView.SequenceEqual(ReadOnlySpan<byte>.Empty).Should().BeTrue();
+        nullView.SequenceEqual((ReadOnlySpan<byte>)[]).Should().BeTrue();
+        emptyView.SequenceEqual((ReadOnlySpan<byte>)[]).Should().BeTrue();
 #endif
     }
 
@@ -154,7 +154,7 @@ public class NativeUtf8ViewAndInputTests
         var nativeFnv1a = library.GetUnmanagedFunction<Utf8Fnv1aDelegate>("fixture_utf8_fnv1a")!;
 
         NativeUtf8Input.InvokeWithNullTerminated(
-            null,
+            value: null,
             nativeStrlen,
             static (ptr, len, fn) =>
             {
@@ -213,11 +213,9 @@ public class NativeUtf8ViewAndInputTests
 
         using var owned = NativeUtf8Input.AllocateNullTerminated(small);
         owned.ByteLength.Should().Be(smallExpectedLen + 1);
-        using (var lease = owned.AcquirePointerLease())
-        {
-            nativeStrlen(lease.Pointer).Should().Be(smallExpectedLen);
-            NativeUtf8View.FromTrustedNullTerminated(lease.Pointer).ToStringOrNull().Should().Be(small);
-        }
+        using var lease = owned.AcquirePointerLease();
+        nativeStrlen(lease.Pointer).Should().Be(smallExpectedLen);
+        NativeUtf8View.FromTrustedNullTerminated(lease.Pointer).ToStringOrNull().Should().Be(small);
 
 #if NET10_0_OR_GREATER
         var large = new string('ą', 300);
@@ -241,12 +239,10 @@ public class NativeUtf8ViewAndInputTests
             pooledScope.NullTerminatedBytes[largeExpectedLen].Should().Be(0);
         }
 
-        using (var nullScope = NativeUtf8Input.RentNullTerminated(null, stackBuf))
-        {
-            nullScope.IsNull.Should().BeTrue();
-            nullScope.IsPooled.Should().BeFalse();
-            nullScope.NullTerminatedBytes.IsEmpty.Should().BeTrue();
-        }
+        using var nullScope = NativeUtf8Input.RentNullTerminated(value: null, stackBuf);
+        nullScope.IsNull.Should().BeTrue();
+        nullScope.IsPooled.Should().BeFalse();
+        nullScope.NullTerminatedBytes.IsEmpty.Should().BeTrue();
 #endif
     }
 

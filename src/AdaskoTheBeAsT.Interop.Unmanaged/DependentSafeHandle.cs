@@ -15,7 +15,7 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 /// Construction via <see cref="Create{TChild, TParent}"/> acquires a reference on the parent <see cref="SafeHandle"/>
 /// before creating the native child, unwinds the parent reference if native creation fails, destroys the acquired
 /// native child if managed wrapper construction fails, holds the API/module keep-alive reference through
-/// <see cref="ReleaseChildHandle"/>, and releases the parent reference in a <c>finally</c> block.
+/// <see cref="ReleaseChildHandle"/>, and releases the parent reference in a <see langword="finally"/> block.
 /// </remarks>
 #if NETFRAMEWORK
 [SecurityPermission(SecurityAction.LinkDemand, UnmanagedCode = true)]

@@ -221,10 +221,18 @@ public static partial class NativeByteString
         object? callback,
         string paramName)
     {
+#if NET10_0_OR_GREATER
+#pragma warning disable S3236
+        ArgumentNullException.ThrowIfNull(callback, paramName);
+#pragma warning restore S3236
+#else
+#pragma warning disable CA1510, RCS1256
         if (callback is null)
         {
             throw new ArgumentNullException(paramName);
         }
+#pragma warning restore CA1510, RCS1256
+#endif
     }
 }
 #pragma warning restore CC0031

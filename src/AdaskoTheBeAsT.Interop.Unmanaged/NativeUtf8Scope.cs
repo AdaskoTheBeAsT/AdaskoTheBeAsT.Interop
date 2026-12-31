@@ -52,14 +52,14 @@ public ref struct NativeUtf8Scope
     /// Gets the NUL-terminated UTF-8 byte span (empty only when <see cref="IsNull"/> is <see langword="true"/>).
     /// </summary>
     public readonly ReadOnlySpan<byte> NullTerminatedBytes => !_hasValue
-        ? ReadOnlySpan<byte>.Empty
+        ? []
         : _buffer.Slice(0, PayloadLength + 1);
 
     /// <summary>
     /// Gets the UTF-8 payload bytes excluding the trailing NUL terminator.
     /// </summary>
     public readonly ReadOnlySpan<byte> PayloadBytes => !_hasValue
-        ? ReadOnlySpan<byte>.Empty
+        ? []
         : _buffer.Slice(0, PayloadLength);
 
     /// <summary>

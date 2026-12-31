@@ -259,11 +259,11 @@ public sealed class ExecutionReentrancyAndShutdownTest
         Action initAsync = () => _ = dispatcher.InitializeAsync(CancellationToken.None);
         Action execVoid = () => _ = dispatcher.ExecuteAsync(static (_, _) => { }, cancellationToken: CancellationToken.None);
         Action execVal = () => _ = dispatcher.ExecuteAsync(static (_, _) => 1, cancellationToken: CancellationToken.None);
-        Action execValueVoid = () => _ = dispatcher.ExecuteValueAsync(static (_, _) => { }, cancellationToken: CancellationToken.None);
-        Action execValueVal = () => _ = dispatcher.ExecuteValueAsync(static (_, _) => 1, cancellationToken: CancellationToken.None);
+        Action execValueVoid = () => _ = dispatcher.ExecuteValueAsync(static (_, _) => { }, cancellationToken: CancellationToken.None).AsTask();
+        Action execValueVal = () => _ = dispatcher.ExecuteValueAsync(static (_, _) => 1, cancellationToken: CancellationToken.None).AsTask();
         Action shutdown = () => _ = dispatcher.ShutdownAsync(cancellationToken: CancellationToken.None);
         Action dispose = dispatcher.Dispose;
-        Action disposeAsync = () => _ = dispatcher.DisposeAsync();
+        Action disposeAsync = () => _ = dispatcher.DisposeAsync().AsTask();
 
         init.Should().Throw<InvalidOperationException>();
         initAsync.Should().Throw<InvalidOperationException>();

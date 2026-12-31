@@ -1,17 +1,10 @@
 namespace AdaskoTheBeAsT.Interop.Execution.DependencyInjection.Test;
 
-internal sealed class DiTestLease : IDisposable
+internal sealed class DiTestLease(int slot, Action<int>? onDispose = null) : IDisposable
 {
-    private readonly Action<int>? _onDispose;
     private int _disposed;
 
-    public DiTestLease(int slot, Action<int>? onDispose = null)
-    {
-        Slot = slot;
-        _onDispose = onDispose;
-    }
-
-    public int Slot { get; }
+    public int Slot { get; } = slot;
 
     public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
@@ -19,7 +12,7 @@ internal sealed class DiTestLease : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            _onDispose?.Invoke(Slot);
+            onDispose?.Invoke(Slot);
         }
     }
 }

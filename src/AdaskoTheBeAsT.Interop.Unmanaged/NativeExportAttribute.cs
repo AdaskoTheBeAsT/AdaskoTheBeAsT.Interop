@@ -53,7 +53,7 @@ public sealed class NativeExportAttribute : Attribute
 
     /// <summary>
     /// Gets or sets an explicit unmanaged calling convention override for this export, or
-    /// <c>default</c> (<c>0</c>) to inherit the calling convention from <see cref="NativeApiAttribute"/>.
+    /// <see langword="default"/> (<c>0</c>) to inherit the calling convention from <see cref="NativeApiAttribute"/>.
     /// </summary>
     public CallingConvention CallingConvention { get; set; }
 

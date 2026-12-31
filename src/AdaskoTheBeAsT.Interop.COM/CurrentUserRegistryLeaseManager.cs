@@ -24,7 +24,7 @@ internal static class CurrentUserRegistryLeaseManager
 #if NET472_OR_GREATER
     private static readonly object RegistryLock = new();
 #endif
-    private static readonly Dictionary<string, SharedValueLease> ActiveValueLeases = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, SharedValueLease> ActiveValueLeases = [with(StringComparer.OrdinalIgnoreCase)];
 
     internal static bool TryAcquireFallbackRegistryLease(
         ComManifestParser.ParsedManifest manifest,

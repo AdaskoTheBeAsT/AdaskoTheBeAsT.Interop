@@ -185,9 +185,17 @@ public sealed class ProcessPinnedLibrary<TBinding>
         object? value,
         string paramName)
     {
+#if NET10_0_OR_GREATER
+#pragma warning disable S3236
+        ArgumentNullException.ThrowIfNull(value, paramName);
+#pragma warning restore S3236
+#else
+#pragma warning disable CA1510, RCS1256
         if (value is null)
         {
             throw new ArgumentNullException(paramName);
         }
+#pragma warning restore CA1510, RCS1256
+#endif
     }
 }

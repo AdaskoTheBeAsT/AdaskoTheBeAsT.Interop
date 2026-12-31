@@ -56,8 +56,9 @@ internal static class NanoServerOle2Shim
     private static readonly Dictionary<IntPtr, List<PatchedImportSlot>> PatchedModules = [];
     private static readonly Dictionary<IntPtr, List<PatchedImportSlot>> SuppressedUninitializeModules = [];
 
-    private static readonly HashSet<string> ProtectedModuleFileNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ProtectedModuleFileNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "combase.dll",
         Ole32DllName,
         "oleaut32.dll",
@@ -76,7 +77,7 @@ internal static class NanoServerOle2Shim
         "mscoree.dll",
         "mscoreei.dll",
         "nanoserver_sta_shim.dll",
-    };
+    ];
 
     [ThreadStatic]
     private static int _threadOleInitDepth;

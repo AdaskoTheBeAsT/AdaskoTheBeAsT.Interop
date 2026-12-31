@@ -120,7 +120,7 @@ public sealed class MultiThreadedExecutionWorkerTest
         var perSubmitterSequences = new ConcurrentDictionary<int, List<int>>();
         for (var submitterIndex = 0; submitterIndex < SubmitterCount; submitterIndex++)
         {
-            perSubmitterSequences[submitterIndex] = new List<int>(capacity: SubmissionsPerSubmitter);
+            perSubmitterSequences[submitterIndex] = [];
         }
 
         var submitterTasks = new Task[SubmitterCount];

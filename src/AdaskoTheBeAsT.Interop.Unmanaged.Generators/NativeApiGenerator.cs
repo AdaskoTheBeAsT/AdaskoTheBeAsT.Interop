@@ -65,20 +65,17 @@ public sealed class NativeApiGenerator : IIncrementalGenerator
             && compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.CallConvStdcall") is not null;
         var marshalType = compilation.GetTypeByMetadataName("System.Runtime.InteropServices.Marshal");
         var supportsLastSystemError =
-            marshalType is not null
-            && marshalType.GetMembers("GetLastSystemError").Length > 0
+            marshalType?.GetMembers("GetLastSystemError").Length > 0
             && marshalType.GetMembers("SetLastSystemError").Length > 0
             && marshalType.GetMembers("SetLastPInvokeError").Length > 0;
         var utf8InputType = compilation.GetTypeByMetadataName(NativeUtf8InputMetadataName);
         var supportsNativeUtf8Scope =
             compilation.GetTypeByMetadataName(NativeUtf8ScopeMetadataName) is not null
-            && utf8InputType is not null
-            && utf8InputType.GetMembers("RentNullTerminated").Length > 0;
+            && utf8InputType?.GetMembers("RentNullTerminated").Length > 0;
         var byteStringType = compilation.GetTypeByMetadataName(NativeByteStringMetadataName);
         var supportsNativeAnsiScope =
             compilation.GetTypeByMetadataName(NativeAnsiScopeMetadataName) is not null
-            && byteStringType is not null
-            && byteStringType.GetMembers("RentNullTerminatedAnsi").Length > 0;
+            && byteStringType?.GetMembers("RentNullTerminatedAnsi").Length > 0;
         return new CompilationCapabilities(
             allowUnsafe,
             supportsFunctionPointers,

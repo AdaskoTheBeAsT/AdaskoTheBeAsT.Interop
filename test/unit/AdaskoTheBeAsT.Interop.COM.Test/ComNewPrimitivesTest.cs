@@ -266,7 +266,7 @@ public class ComNewPrimitivesTest
     public void ComActivationScopeExtensions_CreateRequiredInstance_ThrowsWithDefaultAndCustomMessages_AndSucceedsOnRealProbe()
     {
         using var fakeScope = new FakeComActivationScope();
-        var dummyClsid = new Guid("11111111-2222-3333-4444-555555555555");
+        var dummyClsid = new Guid(0x11111111, 0x2222, 0x3333, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55);
 
         Action defaultThrow = () => _ = fakeScope.CreateRequiredInstance<object>(dummyClsid);
         defaultThrow.Should().Throw<InvalidOperationException>()
@@ -369,14 +369,14 @@ public class ComNewPrimitivesTest
         Marshal.WriteInt32(basePtr, sec0 + 8, 0x1000);
         Marshal.WriteInt32(basePtr, sec0 + 12, TextRva);
         Marshal.WriteInt32(basePtr, sec0 + 16, 0x1000);
-        Marshal.WriteInt32(basePtr, sec0 + 36, 0x60000020); // MEM_EXECUTE | MEM_READ | CNT_CODE
+        Marshal.WriteInt32(basePtr, sec0 + 36, 0x60000020); // Executable readable code section.
 
         // Section 1: .data (writable, non-executable)
         var sec1 = sec0 + 40;
         Marshal.WriteInt32(basePtr, sec1 + 8, 0x1000);
         Marshal.WriteInt32(basePtr, sec1 + 12, DataRva);
         Marshal.WriteInt32(basePtr, sec1 + 16, 0x1000);
-        Marshal.WriteInt32(basePtr, sec1 + 36, unchecked((int)0xC0000040)); // MEM_WRITE | MEM_READ | CNT_INITIALIZED_DATA
+        Marshal.WriteInt32(basePtr, sec1 + 36, unchecked((int)0xC0000040)); // Writable readable initialized data section.
 
         return basePtr;
     }

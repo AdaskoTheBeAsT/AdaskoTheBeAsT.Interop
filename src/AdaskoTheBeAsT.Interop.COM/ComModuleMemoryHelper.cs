@@ -26,6 +26,7 @@ internal static class ComModuleMemoryHelper
     private const int Vb5HeaderSignature = 0x21354256;
     private const uint PageWriteCopy = 0x08;
     private const uint PageGuard = 0x100;
+    private const string ZeroModuleHandleMessage = "Module handle cannot be zero.";
 
     internal static int ReleaseStaticInterfaceSlots(
         IntPtr moduleHandle,
@@ -273,7 +274,7 @@ internal static class ComModuleMemoryHelper
     {
         if (moduleBase == IntPtr.Zero)
         {
-            throw new ArgumentException("Module handle cannot be zero.", nameof(moduleBase));
+            throw new ArgumentException(ZeroModuleHandleMessage, nameof(moduleBase));
         }
 
         if (strCpyWIatRva == 0)
@@ -389,7 +390,7 @@ internal static class ComModuleMemoryHelper
     {
         if (moduleHandle == IntPtr.Zero)
         {
-            throw new ArgumentException("Module handle cannot be zero.", nameof(moduleHandle));
+            throw new ArgumentException(ZeroModuleHandleMessage, nameof(moduleHandle));
         }
 
         if (dllNameRva == 0)
@@ -444,7 +445,7 @@ internal static class ComModuleMemoryHelper
     {
         if (moduleHandle == IntPtr.Zero)
         {
-            throw new ArgumentException("Module handle cannot be zero.", nameof(moduleHandle));
+            throw new ArgumentException(ZeroModuleHandleMessage, nameof(moduleHandle));
         }
 
         if (!NativeMethods.GetModuleHandleExFromAddress(
@@ -750,7 +751,7 @@ internal static class ComModuleMemoryHelper
     {
         if (moduleBase == IntPtr.Zero)
         {
-            throw new ArgumentException("Module handle cannot be zero.", nameof(moduleBase));
+            throw new ArgumentException(ZeroModuleHandleMessage, nameof(moduleBase));
         }
 
         if (vbHeaderRva == 0)

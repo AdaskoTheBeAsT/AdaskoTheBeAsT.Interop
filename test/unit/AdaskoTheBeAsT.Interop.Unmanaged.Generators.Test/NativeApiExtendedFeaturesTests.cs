@@ -173,7 +173,7 @@ public sealed class NativeApiExtendedFeaturesTests
 
         // OverriddenNoLastError must not emit SetLastSystemError
         var overriddenIndex = win32Generated.IndexOf("partial int OverriddenNoLastError", StringComparison.Ordinal);
-        overriddenIndex.Should().BeGreaterThan(0);
+        overriddenIndex.Should().BePositive();
         var overriddenBody = win32Generated.Substring(overriddenIndex);
         overriddenBody.Should().NotContain("SetLastSystemError");
 

@@ -9,6 +9,10 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 /// heap allocations on hot reverse-interop boundaries while staying safe under same-thread reentrancy.
 /// </summary>
 /// <typeparam name="TState">Reusable callback state reference type.</typeparam>
+[SuppressMessage(
+    "Design",
+    "MA0018:Do not declare static members on generic types",
+    Justification = "Per-TState static pool provides zero-boxing thread-static callback state reuse without requiring a non-generic wrapper.")]
 public static class NativeCallbackStatePool<TState>
     where TState : class, new()
 {

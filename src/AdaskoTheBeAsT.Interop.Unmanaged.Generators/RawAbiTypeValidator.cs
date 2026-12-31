@@ -43,8 +43,9 @@ internal static class RawAbiTypeValidator
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.None);
 
-    private static readonly HashSet<string> DisallowedBclMetadataStructs = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> DisallowedBclMetadataStructs =
+    [
+        with(StringComparer.Ordinal),
         "System.DateTime",
         "System.DateTimeOffset",
         "System.TimeSpan",
@@ -59,7 +60,7 @@ internal static class RawAbiTypeValidator
         "System.TypedReference",
         "System.RuntimeArgumentHandle",
         "System.ArgIterator",
-    };
+    ];
 
     public static bool ValidateMethod(
         Compilation compilation,

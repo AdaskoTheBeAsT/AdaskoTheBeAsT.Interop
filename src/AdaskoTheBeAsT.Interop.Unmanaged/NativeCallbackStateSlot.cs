@@ -232,7 +232,7 @@ public sealed class NativeCallbackStateSlot<TState> : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowDisposed()
     {
-        throw new ObjectDisposedException(nameof(NativeCallbackStateSlot<TState>));
+        throw new ObjectDisposedException(nameof(NativeCallbackStateSlot<>));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

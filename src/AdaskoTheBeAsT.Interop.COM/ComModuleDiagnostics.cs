@@ -24,8 +24,9 @@ public static class ComModuleDiagnostics
     private static readonly Guid IidIUnknown = new("00000000-0000-0000-C000-000000000046");
 #pragma warning restore MA0176
 
-    private static readonly HashSet<string> SharedRuntimeAndProxyModuleNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> SharedRuntimeAndProxyModuleNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "combase.dll",
         "ole32.dll",
         "oleaut32.dll",
@@ -39,7 +40,7 @@ public static class ComModuleDiagnostics
         "ntdll.dll",
         "kernelbase.dll",
         "kernel32.dll",
-    };
+    ];
 
     /// <summary>
     /// Resolves the native <c>HMODULE</c> owning the vtable function pointer at <paramref name="methodSlotIndex"/>

@@ -66,6 +66,6 @@ public ref struct NativeCallbackStatePoolLease<TState>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static TState ThrowDisposed()
     {
-        throw new ObjectDisposedException(nameof(NativeCallbackStatePoolLease<TState>));
+        throw new ObjectDisposedException(nameof(NativeCallbackStatePoolLease<>));
     }
 }

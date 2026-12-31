@@ -3,17 +3,17 @@ using System.Runtime.InteropServices;
 namespace AdaskoTheBeAsT.Interop.Unmanaged.Test;
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct AbiLayoutStruct
+internal readonly struct AbiLayoutStruct
 {
-    public uint PointerSize;
-    public uint SizeTSize;
-    public uint ProbeSize;
-    public uint OffsetTag;
-    public uint OffsetCount;
-    public uint OffsetPtr;
-    public uint OffsetLength;
-    public uint OffsetGeneration;
-    public uint PairSize;
-    public uint PairOffsetFirst;
-    public uint PairOffsetSecond;
+    public readonly uint PointerSize;
+    public readonly uint SizeTSize;
+    public readonly uint ProbeSize;
+    public readonly uint OffsetTag;
+    public readonly uint OffsetCount;
+    public readonly uint OffsetPtr;
+    public readonly uint OffsetLength;
+    public readonly uint OffsetGeneration;
+    public readonly uint PairSize;
+    public readonly uint PairOffsetFirst;
+    public readonly uint PairOffsetSecond;
 }

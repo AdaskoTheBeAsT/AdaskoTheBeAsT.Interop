@@ -187,7 +187,7 @@ internal static class SyntheticPeBuilder
         WriteUInt32(image, sectionHeaderOffset + 12, SectionRva); // VirtualAddress
         WriteUInt32(image, sectionHeaderOffset + 16, SectionSize); // SizeOfRawData
         WriteUInt32(image, sectionHeaderOffset + 20, SectionFileOffset); // PointerToRawData
-        WriteUInt32(image, sectionHeaderOffset + 36, 0x40000040u); // INITIALIZED_DATA | MEM_READ
+        WriteUInt32(image, sectionHeaderOffset + 36, 0x40000040u); // Readable initialized data section.
 
         return image;
     }

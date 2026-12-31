@@ -30,7 +30,7 @@ internal class ActivationContextApi
 #if NET472_OR_GREATER
     private static readonly object ModuleLock = new();
 #endif
-    private static readonly Dictionary<string, LoadedModuleEntry> LoadedModules = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, LoadedModuleEntry> LoadedModules = [with(StringComparer.OrdinalIgnoreCase)];
 
     [ThreadStatic]
     private static PendingLeaseContext? _pendingLeaseContext;
@@ -679,7 +679,7 @@ internal class ActivationContextApi
         List<ModuleLease> moduleLeases,
         out Dictionary<string, IntPtr> moduleMap)
     {
-        moduleMap = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
+        moduleMap = [with(StringComparer.OrdinalIgnoreCase)];
         for (var i = 0; i < manifest.Classes.Count; i++)
         {
             var dllPath = manifest.Classes[i].DllPath;

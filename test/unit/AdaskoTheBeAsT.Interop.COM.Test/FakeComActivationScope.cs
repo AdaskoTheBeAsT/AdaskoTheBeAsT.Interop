@@ -5,21 +5,13 @@ namespace AdaskoTheBeAsT.Interop.COM.Test;
 
 #pragma warning disable SA1121 // Match IntPtr interface signatures.
 
-internal sealed class FakeComActivationScope : IComActivationScope
+internal sealed class FakeComActivationScope(
+    bool isUsingNanoServerFallback = false,
+    Action? onDispose = null) : IComActivationScope
 {
-    private readonly Action? _onDispose;
-
-    public FakeComActivationScope(
-        bool isUsingNanoServerFallback = false,
-        Action? onDispose = null)
-    {
-        IsUsingNanoServerFallback = isUsingNanoServerFallback;
-        _onDispose = onDispose;
-    }
-
     public bool IsReleased { get; private set; }
 
-    public bool IsUsingNanoServerFallback { get; }
+    public bool IsUsingNanoServerFallback { get; } = isUsingNanoServerFallback;
 
     public IReadOnlyList<IntPtr> LoadedModuleHandles => [];
 
@@ -38,6 +30,6 @@ internal sealed class FakeComActivationScope : IComActivationScope
     public void Dispose()
     {
         IsReleased = true;
-        _onDispose?.Invoke();
+        onDispose?.Invoke();
     }
 }

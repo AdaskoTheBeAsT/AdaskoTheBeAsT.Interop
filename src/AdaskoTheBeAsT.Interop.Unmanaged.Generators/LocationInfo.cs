@@ -10,7 +10,7 @@ internal sealed record LocationInfo(
 {
     public static LocationInfo FromLocation(Location? location)
     {
-        if (location is null || !location.IsInSource)
+        if (location?.IsInSource != true)
         {
             return new LocationInfo(string.Empty, default, default);
         }

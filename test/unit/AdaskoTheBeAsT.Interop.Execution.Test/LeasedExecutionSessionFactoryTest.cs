@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using AwesomeAssertions;
 using Xunit;
 
@@ -118,7 +119,7 @@ public sealed class LeasedExecutionSessionFactoryTest
                     Interlocked.Increment(ref disposedCount);
                 });
             },
-            (lease, ctx, _) => $"w{ctx.WorkerIndex}-s{lease.SlotIndex}");
+            (lease, ctx, _) => $"w{ctx.WorkerIndex.ToString(CultureInfo.InvariantCulture)}-s{lease.SlotIndex.ToString(CultureInfo.InvariantCulture)}");
 
         await using (var pool = new ExecutionWorkerPool<string>(
             factory,
@@ -136,7 +137,7 @@ public sealed class LeasedExecutionSessionFactoryTest
             }
 
             var results = await Task.WhenAll(tasks);
-            results.Should().OnlyContain(r => r.StartsWith("w", StringComparison.Ordinal));
+            results.Should().OnlyContain(r => r.Length > 0 && r[0] == 'w');
         }
 
         activeSlots.Should().BeEmpty();

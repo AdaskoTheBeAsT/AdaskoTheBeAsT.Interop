@@ -25,10 +25,10 @@ public class ComV6PrimitivesTest
     [Fact]
     public void ComRuntime_FinalReleaseAndTryFinalRelease_HandleNullManagedAndRealComRcws()
     {
-        ComRuntime.TryFinalRelease(null).Should().BeFalse();
+        ComRuntime.TryFinalRelease(comObject: null).Should().BeFalse();
         ComRuntime.TryFinalRelease(new object()).Should().BeFalse();
         ComRuntime.TryFinalRelease("managed").Should().BeFalse();
-        ComRuntime.FinalRelease(null);
+        ComRuntime.FinalRelease(comObject: null);
         ComRuntime.FinalRelease(new object());
 
         var (workerDir, dllPath, manifestPath) = ProbeNativeInterop.CreateIsolatedProbeWorker("com_runtime_rcw");
@@ -72,25 +72,26 @@ public class ComV6PrimitivesTest
         var lease = ComStaRuntimeLease.ActivateCore(
             initializeOle: true,
             beforeActivate: () => events.Add("beforeActivate"),
-            isCurrentThreadSta: () => true,
-            ensureStaThreadWarmed: () => events.Add("warm"),
-            initializeComSta: () =>
-            {
-                events.Add("coInit");
-                return NativeMethods.S_OK;
-            },
-            uninitializeCom: () => events.Add("coUninit"),
-            initializeOleWithFallbackSelection: () =>
-            {
-                events.Add("oleInit");
-                return () => events.Add("oleUninit");
-            },
             activateScope: () =>
             {
                 events.Add("activate");
                 return new ComCreateResult<IComActivationScope> { Success = true, Value = fakeScope };
             },
-            getCurrentNativeThreadId: () => 42u);
+            new ComStaRuntimeHooks(
+                isCurrentThreadSta: () => true,
+                ensureStaThreadWarmed: () => events.Add("warm"),
+                initializeComSta: () =>
+                {
+                    events.Add("coInit");
+                    return NativeMethods.S_OK;
+                },
+                uninitializeCom: () => events.Add("coUninit"),
+                initializeOleWithFallbackSelection: () =>
+                {
+                    events.Add("oleInit");
+                    return () => events.Add("oleUninit");
+                },
+                getCurrentNativeThreadId: () => 42u));
 
         lease.IsStaInitialized.Should().BeTrue();
         lease.IsOleInitialized.Should().BeTrue();
@@ -135,21 +136,22 @@ public class ComV6PrimitivesTest
         Action beforeThrows = () => _ = ComStaRuntimeLease.ActivateCore(
             initializeOle: true,
             beforeActivate: () => throw new InvalidOperationException("preload failed"),
-            isCurrentThreadSta: () => true,
-            ensureStaThreadWarmed: () => rollbackEvents.Add("warm"),
-            initializeComSta: () =>
-            {
-                rollbackEvents.Add("coInit");
-                return NativeMethods.S_OK;
-            },
-            uninitializeCom: () => rollbackEvents.Add("coUninit"),
-            initializeOleWithFallbackSelection: () =>
-            {
-                rollbackEvents.Add("oleInit");
-                return () => rollbackEvents.Add("oleUninit");
-            },
             activateScope: () => throw new InvalidOperationException("should not run"),
-            getCurrentNativeThreadId: () => 1u);
+            new ComStaRuntimeHooks(
+                isCurrentThreadSta: () => true,
+                ensureStaThreadWarmed: () => rollbackEvents.Add("warm"),
+                initializeComSta: () =>
+                {
+                    rollbackEvents.Add("coInit");
+                    return NativeMethods.S_OK;
+                },
+                uninitializeCom: () => rollbackEvents.Add("coUninit"),
+                initializeOleWithFallbackSelection: () =>
+                {
+                    rollbackEvents.Add("oleInit");
+                    return () => rollbackEvents.Add("oleUninit");
+                },
+                getCurrentNativeThreadId: () => 1u));
 
         beforeThrows.Should().Throw<InvalidOperationException>().WithMessage("preload failed");
         rollbackEvents.Should().Equal("warm", "coInit", "oleInit", "oleUninit", "coUninit");
@@ -159,21 +161,22 @@ public class ComV6PrimitivesTest
         Action actFails = () => _ = ComStaRuntimeLease.ActivateCore(
             initializeOle: false,
             beforeActivate: null,
-            isCurrentThreadSta: () => true,
-            ensureStaThreadWarmed: () => { },
-            initializeComSta: () =>
-            {
-                actFailEvents.Add("coInit");
-                return NativeMethods.S_OK;
-            },
-            uninitializeCom: () => actFailEvents.Add("coUninit"),
-            initializeOleWithFallbackSelection: () => throw new InvalidOperationException("ole disabled"),
             activateScope: () => new ComCreateResult<IComActivationScope>
             {
                 Success = false,
                 Exception = new FileNotFoundException("missing manifest"),
             },
-            getCurrentNativeThreadId: () => 1u);
+            new ComStaRuntimeHooks(
+                isCurrentThreadSta: () => true,
+                ensureStaThreadWarmed: () => { },
+                initializeComSta: () =>
+                {
+                    actFailEvents.Add("coInit");
+                    return NativeMethods.S_OK;
+                },
+                uninitializeCom: () => actFailEvents.Add("coUninit"),
+                initializeOleWithFallbackSelection: () => throw new InvalidOperationException("ole disabled"),
+                getCurrentNativeThreadId: () => 1u));
 
         actFails.Should().Throw<FileNotFoundException>().WithMessage("missing manifest");
         actFailEvents.Should().Equal("coInit", "coUninit");
@@ -183,13 +186,14 @@ public class ComV6PrimitivesTest
         Action changedMode = () => _ = ComStaRuntimeLease.ActivateCore(
             initializeOle: true,
             beforeActivate: null,
-            isCurrentThreadSta: () => true,
-            ensureStaThreadWarmed: () => { },
-            initializeComSta: () => NativeMethods.RPC_E_CHANGED_MODE,
-            uninitializeCom: () => uninitCalled = true,
-            initializeOleWithFallbackSelection: () => () => { },
             activateScope: () => new ComCreateResult<IComActivationScope> { Success = true, Value = new FakeComActivationScope() },
-            getCurrentNativeThreadId: () => 1u);
+            new ComStaRuntimeHooks(
+                isCurrentThreadSta: () => true,
+                ensureStaThreadWarmed: () => { },
+                initializeComSta: () => NativeMethods.RPC_E_CHANGED_MODE,
+                uninitializeCom: () => uninitCalled = true,
+                initializeOleWithFallbackSelection: () => () => { },
+                getCurrentNativeThreadId: () => 1u));
         changedMode.Should().Throw<InvalidOperationException>().WithInnerException<COMException>();
         uninitCalled.Should().BeFalse();
 
@@ -198,25 +202,26 @@ public class ComV6PrimitivesTest
         using (var mtaLease = ComStaRuntimeLease.ActivateCore(
             initializeOle: true,
             beforeActivate: () => mtaEvents.Add("before"),
-            isCurrentThreadSta: () => false,
-            ensureStaThreadWarmed: () => mtaEvents.Add("warm"),
-            initializeComSta: () =>
-            {
-                mtaEvents.Add("coInit");
-                return 0;
-            },
-            uninitializeCom: () => mtaEvents.Add("coUninit"),
-            initializeOleWithFallbackSelection: () =>
-            {
-                mtaEvents.Add("oleInit");
-                return () => mtaEvents.Add("oleUninit");
-            },
             activateScope: () => new ComCreateResult<IComActivationScope>
             {
                 Success = true,
                 Value = new FakeComActivationScope(onDispose: () => mtaEvents.Add("scope.dispose")),
             },
-            getCurrentNativeThreadId: () => 7u))
+            new ComStaRuntimeHooks(
+                isCurrentThreadSta: () => false,
+                ensureStaThreadWarmed: () => mtaEvents.Add("warm"),
+                initializeComSta: () =>
+                {
+                    mtaEvents.Add("coInit");
+                    return 0;
+                },
+                uninitializeCom: () => mtaEvents.Add("coUninit"),
+                initializeOleWithFallbackSelection: () =>
+                {
+                    mtaEvents.Add("oleInit");
+                    return () => mtaEvents.Add("oleUninit");
+                },
+                getCurrentNativeThreadId: () => 7u)))
         {
             mtaLease.IsStaInitialized.Should().BeFalse();
             mtaLease.IsOleInitialized.Should().BeFalse();
@@ -229,17 +234,18 @@ public class ComV6PrimitivesTest
         var failingScopeLease = ComStaRuntimeLease.ActivateCore(
             initializeOle: true,
             beforeActivate: null,
-            isCurrentThreadSta: () => true,
-            ensureStaThreadWarmed: () => { },
-            initializeComSta: () => NativeMethods.S_OK,
-            uninitializeCom: () => disposeErrEvents.Add("coUninit"),
-            initializeOleWithFallbackSelection: () => () => disposeErrEvents.Add("oleUninit"),
             activateScope: () => new ComCreateResult<IComActivationScope>
             {
                 Success = true,
                 Value = new FakeComActivationScope(onDispose: () => throw new InvalidOperationException("scope boom")),
             },
-            getCurrentNativeThreadId: () => 9u);
+            new ComStaRuntimeHooks(
+                isCurrentThreadSta: () => true,
+                ensureStaThreadWarmed: () => { },
+                initializeComSta: () => NativeMethods.S_OK,
+                uninitializeCom: () => disposeErrEvents.Add("coUninit"),
+                initializeOleWithFallbackSelection: () => () => disposeErrEvents.Add("oleUninit"),
+                getCurrentNativeThreadId: () => 9u));
 
         Action disposeFailing = () => failingScopeLease.Dispose();
         disposeFailing.Should().Throw<InvalidOperationException>().WithMessage("scope boom");
@@ -276,7 +282,7 @@ public class ComV6PrimitivesTest
                     ProbeNativeInterop.AlphaClsid);
                 created.Success.Should().BeTrue();
                 created.Value!.ComputeAlpha(21, out var result).Should().Be(0);
-                result.Should().BeGreaterThan(0);
+                result.Should().BePositive();
             });
         }
         finally

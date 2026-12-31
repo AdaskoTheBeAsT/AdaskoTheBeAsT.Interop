@@ -40,10 +40,14 @@ public static class ExecutionPoolConfiguration
         int queueCapacity,
         int maxOperationsPerSession = 0)
     {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(options);
+#else
         if (options is null)
         {
             throw new ArgumentNullException(nameof(options));
         }
+#endif
 
         options.Name = name;
         options.WorkerCount = workerCount;
@@ -68,6 +72,10 @@ public static class ExecutionPoolConfiguration
         ExecutionWorkerPoolOptions options,
         ExecutionStaPoolOptions preset)
     {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(preset);
+#else
         if (options is null)
         {
             throw new ArgumentNullException(nameof(options));
@@ -77,6 +85,7 @@ public static class ExecutionPoolConfiguration
         {
             throw new ArgumentNullException(nameof(preset));
         }
+#endif
 
         ConfigureStaPool(
             options,

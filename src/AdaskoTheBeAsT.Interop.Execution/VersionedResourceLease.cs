@@ -55,11 +55,11 @@ public sealed class VersionedResourceLease<TResource> : IDisposable
     private VersionedResourceSnapshot<TResource> GetSnapshot()
     {
         var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is null)
-        {
-            throw new ObjectDisposedException(typeof(VersionedResourceLease<TResource>).Name);
-        }
-
+#if NET8_0_OR_GREATER
+        ObjectDisposedException.ThrowIf(snapshot is null, this);
         return snapshot;
+#else
+        return snapshot ?? throw new ObjectDisposedException(typeof(VersionedResourceLease<TResource>).Name);
+#endif
     }
 }

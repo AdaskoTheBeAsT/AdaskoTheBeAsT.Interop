@@ -1803,14 +1803,14 @@ public sealed class PeImageEditor
             var iatRva = entry.FirstThunk != 0
                 ? checked(entry.FirstThunk + ((uint)thunkIndex * entrySize))
                 : 0u;
-            var parsed = parsedThunks[thunkIndex];
-            if (parsed.Ordinal.HasValue)
+            var (byNameRva, ordinal) = parsedThunks[thunkIndex];
+            if (ordinal.HasValue)
             {
                 symbols.Add(
                     new PeImportedSymbol
                     {
                         ModuleName = entry.ModuleName,
-                        Ordinal = parsed.Ordinal,
+                        Ordinal = ordinal,
                         IatRva = iatRva,
                         DescriptorIndex = descriptorIndex,
                         IsDelayImport = isDelayImport,
@@ -1818,14 +1818,14 @@ public sealed class PeImageEditor
             }
             else
             {
-                var symbolName = ReadValidatedImportByName(parsed.ByNameRva, out var hint, out _);
+                var symbolName = ReadValidatedImportByName(byNameRva, out var hint, out _);
                 symbols.Add(
                     new PeImportedSymbol
                     {
                         ModuleName = entry.ModuleName,
                         SymbolName = symbolName,
                         Hint = hint,
-                        ImportByNameRva = parsed.ByNameRva,
+                        ImportByNameRva = byNameRva,
                         IatRva = iatRva,
                         DescriptorIndex = descriptorIndex,
                         IsDelayImport = isDelayImport,

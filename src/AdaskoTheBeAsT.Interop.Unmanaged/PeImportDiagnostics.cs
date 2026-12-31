@@ -74,7 +74,7 @@ public static class PeImportDiagnostics
         return FindUnresolvedImportsCore(editor, imageLabel, options ?? new PeImportDiagnosticOptions());
     }
 
-    private static IReadOnlyList<PeUnresolvedImport> FindUnresolvedImportsCore(
+    private static List<PeUnresolvedImport> FindUnresolvedImportsCore(
         PeImageEditor editor,
         string imageLabel,
         PeImportDiagnosticOptions options)

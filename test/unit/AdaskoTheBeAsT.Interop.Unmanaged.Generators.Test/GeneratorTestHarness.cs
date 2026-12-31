@@ -139,8 +139,9 @@ internal static class GeneratorTestHarness
         var parseOptions = new CSharpParseOptions(
             LanguageVersion.Latest,
             preprocessorSymbols: preprocessorSymbols);
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
         var trees = sources
-            .Select(s => CSharpSyntaxTree.ParseText(s.Source, parseOptions, path: s.FilePath))
+            .Select(s => CSharpSyntaxTree.ParseText(s.Source, parseOptions, path: s.FilePath, cancellationToken: cancellationToken))
             .ToArray();
 
         var references = extraReferences is null
@@ -164,10 +165,11 @@ internal static class GeneratorTestHarness
         bool allowUnsafe = false)
     {
         var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
         var trees = new[]
         {
-            CSharpSyntaxTree.ParseText(FrameworkStubSource, parseOptions, path: "FrameworkStubs.cs"),
-            CSharpSyntaxTree.ParseText(source, parseOptions, path: "FrameworkConsumer.cs"),
+            CSharpSyntaxTree.ParseText(FrameworkStubSource, parseOptions, path: "FrameworkStubs.cs", cancellationToken: cancellationToken),
+            CSharpSyntaxTree.ParseText(source, parseOptions, path: "FrameworkConsumer.cs", cancellationToken: cancellationToken),
         };
 
         var compilation = CSharpCompilation.Create(
@@ -187,7 +189,8 @@ internal static class GeneratorTestHarness
         string source)
     {
         var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-        var tree = CSharpSyntaxTree.ParseText(source, parseOptions, path: assemblyName + ".cs");
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var tree = CSharpSyntaxTree.ParseText(source, parseOptions, path: assemblyName + ".cs", cancellationToken: cancellationToken);
         var compilation = CSharpCompilation.Create(
             assemblyName,
             syntaxTrees: [tree],
@@ -198,7 +201,7 @@ internal static class GeneratorTestHarness
                 nullableContextOptions: NullableContextOptions.Enable));
 
         using var ms = new MemoryStream();
-        var emit = compilation.Emit(ms);
+        var emit = compilation.Emit(ms, cancellationToken: cancellationToken);
         if (!emit.Success)
         {
             var errors = string.Join(Environment.NewLine, emit.Diagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error));
@@ -220,10 +223,12 @@ internal static class GeneratorTestHarness
                 disabledOutputs: IncrementalGeneratorOutputKind.None,
                 trackIncrementalGeneratorSteps: true));
 
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
         var updatedDriver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out var outputCompilation,
-            out var generatorDiagnostics);
+            out var generatorDiagnostics,
+            cancellationToken);
 
         var runResult = updatedDriver.GetRunResult();
         var generatedSources = runResult.Results
@@ -231,7 +236,7 @@ internal static class GeneratorTestHarness
             .ToImmutableArray();
 
         var compilationErrors = outputCompilation
-            .GetDiagnostics()
+            .GetDiagnostics(cancellationToken)
             .Where(static d => d.Severity == DiagnosticSeverity.Error)
             .ToImmutableArray();
 

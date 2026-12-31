@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -114,7 +115,7 @@ public class NativeCallbackLifecycleTests
                 depth,
                 d =>
                 {
-                    trace.Add($"enter:{d}:{slot.Current}");
+                    trace.Add($"enter:{d.ToString(CultureInfo.InvariantCulture)}:{slot.Current}");
                     if (d == 1)
                     {
                         using (var inner = slot.Push("level-2"))
@@ -158,34 +159,32 @@ public class NativeCallbackLifecycleTests
     public void StateSlot_RecycledSlotIndex_IsolatesGenerationsAndIgnoresDisposedScopeRestore()
     {
         var slot1 = new NativeCallbackStateSlot<string>();
-        using (var scope1 = slot1.Push("slot1-state"))
+        using var scope1 = slot1.Push("slot1-state");
+        slot1.Current.Should().Be("slot1-state");
+#pragma warning disable IDISP016, IDISP017 // Test intentionally verifies behavior after mid-scope Dispose.
+        slot1.Dispose();
+
+        slot1.TryGetCurrent(out _).Should().BeFalse();
+        Action readCurrent = () => _ = slot1.Current;
+        readCurrent.Should().Throw<ObjectDisposedException>();
+        Action readHasCurrent = () => _ = slot1.HasCurrent;
+        readHasCurrent.Should().Throw<ObjectDisposedException>();
+        Action pushAfterDispose = () =>
         {
-            slot1.Current.Should().Be("slot1-state");
-#pragma warning disable IDISP016 // Test intentionally verifies behavior after Dispose.
-            slot1.Dispose();
+            using var ignored = slot1.Push("nope");
+        };
+        pushAfterDispose.Should().Throw<ObjectDisposedException>();
+#pragma warning restore IDISP016, IDISP017
 
-            slot1.TryGetCurrent(out _).Should().BeFalse();
-            Action readCurrent = () => _ = slot1.Current;
-            readCurrent.Should().Throw<ObjectDisposedException>();
-            Action readHasCurrent = () => _ = slot1.HasCurrent;
-            readHasCurrent.Should().Throw<ObjectDisposedException>();
-            Action pushAfterDispose = () =>
-            {
-                using var ignored = slot1.Push("nope");
-            };
-            pushAfterDispose.Should().Throw<ObjectDisposedException>();
-#pragma warning restore IDISP016
+        // Reusing the freed slot index while scope1 is still unwinding must stay isolated.
+        using var slot2 = new NativeCallbackStateSlot<string>();
+        slot2.HasCurrent.Should().BeFalse();
+        using var scope2 = slot2.Push("slot2-state");
+        slot2.Current.Should().Be("slot2-state");
 
-            // Reusing the freed slot index while scope1 is still unwinding must stay isolated.
-            using var slot2 = new NativeCallbackStateSlot<string>();
-            slot2.HasCurrent.Should().BeFalse();
-            using var scope2 = slot2.Push("slot2-state");
-            slot2.Current.Should().Be("slot2-state");
-
-            // Disposing scope1 must not clobber slot2's active state on the recycled index.
-            scope1.Dispose();
-            slot2.Current.Should().Be("slot2-state");
-        }
+        // Disposing scope1 must not clobber slot2's active state on the recycled index.
+        scope1.Dispose();
+        slot2.Current.Should().Be("slot2-state");
     }
 
     [Fact]
@@ -428,7 +427,7 @@ public class NativeCallbackLifecycleTests
         {
             _ = lease.State.TryCompleteSuccess(code);
             lease.ReleaseOwner().Should().BeTrue();
-            table.ActiveCount.Should().BeGreaterThan(0);
+            table.ActiveCount.Should().BePositive();
             return 1;
         }
     }
@@ -452,8 +451,15 @@ public class NativeCallbackLifecycleTests
     private static async Task<T> WaitForResultAsync<T>(Task<T> task)
     {
 #pragma warning disable VSTHRD003 // Test awaits completion of an externally triggered async operation with a bounded timeout.
-        var completed = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10)));
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(Xunit.TestContext.Current.CancellationToken);
+        var delayTask = Task.Delay(TimeSpan.FromSeconds(10), timeoutCts.Token);
+        var completed = await Task.WhenAny(task, delayTask);
         completed.Should().BeSameAs(task);
+#if NET10_0_OR_GREATER
+        await timeoutCts.CancelAsync();
+#else
+        timeoutCts.Cancel();
+#endif
         return await task;
 #pragma warning restore VSTHRD003
     }

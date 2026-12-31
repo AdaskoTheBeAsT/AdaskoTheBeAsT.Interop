@@ -62,7 +62,7 @@ public readonly ref struct NativeUtf8View
     /// Gets a borrowed <see cref="ReadOnlySpan{T}"/> over the native UTF-8 bytes without allocating.
     /// </summary>
     public unsafe ReadOnlySpan<byte> Bytes => Length == 0
-        ? ReadOnlySpan<byte>.Empty
+        ? []
         : new ReadOnlySpan<byte>((void*)Pointer, Length);
 #endif
 
@@ -412,7 +412,7 @@ public readonly ref struct NativeUtf8View
     {
         if (Length == 0)
         {
-            return Array.Empty<byte>();
+            return [];
         }
 
 #if NET10_0_OR_GREATER

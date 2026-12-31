@@ -127,18 +127,18 @@ public class NativeLibraryPathResolverAndLoadAndBindTests
     [Fact]
     public void GetFallbackRuntimeIdentifier_ShouldMapOsMuslAndArchitecture()
     {
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(true, false, Architecture.X64).Should().Be("win-x64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(true, false, Architecture.X86).Should().Be("win-x86");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(true, false, Architecture.Arm64).Should().Be("win-arm64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(false, true, Architecture.Arm64).Should().Be("osx-arm64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(false, true, Architecture.X64).Should().Be("osx-x64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(false, false, Architecture.X64, "ubuntu.24.04-x64", false)
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: true, isMacOs: false, Architecture.X64).Should().Be("win-x64");
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: true, isMacOs: false, Architecture.X86).Should().Be("win-x86");
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: true, isMacOs: false, Architecture.Arm64).Should().Be("win-arm64");
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: false, isMacOs: true, Architecture.Arm64).Should().Be("osx-arm64");
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: false, isMacOs: true, Architecture.X64).Should().Be("osx-x64");
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: false, isMacOs: false, Architecture.X64, "ubuntu.24.04-x64", isMuslLinux: false)
             .Should().Be("linux-x64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(false, false, Architecture.X64, "alpine.3.21-x64", false)
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: false, isMacOs: false, Architecture.X64, "alpine.3.21-x64", isMuslLinux: false)
             .Should().Be("linux-musl-x64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(false, false, Architecture.Arm64, "linux-arm64", true)
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: false, isMacOs: false, Architecture.Arm64, "linux-arm64", isMuslLinux: true)
             .Should().Be("linux-musl-arm64");
-        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(false, false, Architecture.Arm, null, false)
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier(isWindows: false, isMacOs: false, Architecture.Arm, runtimeIdentifier: null, isMuslLinux: false)
             .Should().Be("linux-arm");
 
         NativeLibraryPathResolver.GetCurrentRuntimeIdentifier().Should().NotBeNullOrWhiteSpace();
@@ -365,7 +365,8 @@ public class NativeLibraryPathResolverAndLoadAndBindTests
         Action nullArray = () => _ = UnmanagedScratchBuffer.AllocateCopy((byte[])null!);
         nullArray.Should().Throw<ArgumentNullException>().WithParameterName("data");
 
-        Action emptyArray = () => _ = UnmanagedScratchBuffer.AllocateCopy(Array.Empty<byte>());
+        byte[] emptyBytes = [];
+        Action emptyArray = () => _ = UnmanagedScratchBuffer.AllocateCopy(emptyBytes);
         emptyArray.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("count");
 
         Action badOffset = () => _ = UnmanagedScratchBuffer.AllocateCopy(source, -1, 2);
@@ -382,7 +383,7 @@ public class NativeLibraryPathResolverAndLoadAndBindTests
             lease.GetSpan().ToArray().Should().Equal(30, 40);
         }
 
-        Action emptySpan = () => _ = UnmanagedScratchBuffer.AllocateCopy(ReadOnlySpan<byte>.Empty);
+        Action emptySpan = () => _ = UnmanagedScratchBuffer.AllocateCopy((ReadOnlySpan<byte>)[]);
         emptySpan.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("data");
 #endif
     }

@@ -196,9 +196,10 @@ public sealed class IsolatedLibrarySet : IDisposable
 
         var lazy = _reusablePinnedSets.GetOrAdd(
             workerDirectory,
-            _ => new Lazy<PinnedReusableSet>(
-                () => CreatePinnedReusableSet(options, fullSourceDir),
-                LazyThreadSafetyMode.ExecutionAndPublication));
+            static (_, state) => new Lazy<PinnedReusableSet>(
+                () => CreatePinnedReusableSet(state.Options, state.FullSourceDir),
+                LazyThreadSafetyMode.ExecutionAndPublication),
+            (Options: options, FullSourceDir: fullSourceDir));
 
         PinnedReusableSet pinned;
         try

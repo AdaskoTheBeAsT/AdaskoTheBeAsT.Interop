@@ -1,28 +1,20 @@
 namespace AdaskoTheBeAsT.Interop.Execution;
 
-internal sealed class VersionedResourceSnapshot<TResource>
+internal sealed class VersionedResourceSnapshot<TResource>(
+    long version,
+    TResource resource,
+    DateTimeOffset loadedAtUtc,
+    Action<TResource>? releaseResource)
     where TResource : class
 {
-    private readonly Action<TResource>? _releaseResource;
+    private readonly Action<TResource>? _releaseResource = releaseResource;
     private int _refCount = 1;
 
-    public VersionedResourceSnapshot(
-        long version,
-        TResource resource,
-        DateTimeOffset loadedAtUtc,
-        Action<TResource>? releaseResource)
-    {
-        Version = version;
-        Resource = resource;
-        LoadedAtUtc = loadedAtUtc;
-        _releaseResource = releaseResource;
-    }
+    public long Version { get; } = version;
 
-    public long Version { get; }
+    public TResource Resource { get; } = resource;
 
-    public TResource Resource { get; }
-
-    public DateTimeOffset LoadedAtUtc { get; }
+    public DateTimeOffset LoadedAtUtc { get; } = loadedAtUtc;
 
     public bool TryAddRef()
     {

@@ -3,13 +3,13 @@ using System.Runtime.InteropServices;
 namespace AdaskoTheBeAsT.Interop.Unmanaged.Test;
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct AcctStatsStruct
+internal readonly struct AcctStatsStruct
 {
-    public int ParentAllocs;
-    public int ParentFrees;
-    public int ChildAllocs;
-    public int ChildFrees;
-    public int LiveParents;
-    public int LiveChildren;
-    public int Violations;
+    public readonly int ParentAllocs;
+    public readonly int ParentFrees;
+    public readonly int ChildAllocs;
+    public readonly int ChildFrees;
+    public readonly int LiveParents;
+    public readonly int LiveChildren;
+    public readonly int Violations;
 }

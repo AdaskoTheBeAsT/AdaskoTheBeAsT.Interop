@@ -30,7 +30,7 @@ internal sealed class DeliveryOperationState(string name)
 
     public bool TryCancel()
     {
-        if (Completion.TrySetCanceled())
+        if (Completion.TrySetCanceled(Xunit.TestContext.Current.CancellationToken))
         {
             Interlocked.Increment(ref _managedOutcomeCount);
             return true;

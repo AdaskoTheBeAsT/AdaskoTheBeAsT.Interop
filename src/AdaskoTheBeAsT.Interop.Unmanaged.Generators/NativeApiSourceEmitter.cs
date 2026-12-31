@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace AdaskoTheBeAsT.Interop.Unmanaged.Generators;
@@ -10,6 +11,8 @@ internal static class NativeApiSourceEmitter
     private const string NativeByteStringTypeName = "global::AdaskoTheBeAsT.Interop.Unmanaged.NativeByteString";
     private const string MarshalTypeName = "global::System.Runtime.InteropServices.Marshal";
     private const string UnsafeTypeName = "global::System.Runtime.CompilerServices.Unsafe";
+    private const string PrivateModifierPrefix = "private ";
+    private const string FunctionPointerFieldPrefix = "this.__fp_";
 
     public static string Emit(
         NativeApiModel model,
@@ -79,7 +82,7 @@ internal static class NativeApiSourceEmitter
         var readonlyModifier = model.HasCollidingConstructor ? string.Empty : "readonly ";
         var nullableSuffix = model.HasCollidingConstructor ? "?" : string.Empty;
         sb.Append(indent)
-            .Append("private ")
+            .Append(PrivateModifierPrefix)
             .Append(readonlyModifier)
             .Append(UnmanagedLibraryTypeName)
             .Append(nullableSuffix)
@@ -89,7 +92,7 @@ internal static class NativeApiSourceEmitter
         {
             var export = model.Exports[i];
             sb.Append(indent)
-                .Append("private ")
+                .Append(PrivateModifierPrefix)
                 .Append(readonlyModifier)
                 .Append("unsafe ")
                 .Append(BuildFunctionPointerType(export))
@@ -124,7 +127,7 @@ internal static class NativeApiSourceEmitter
 
             sb.Append(")]\n");
             sb.Append(indent)
-                .Append("private ")
+                .Append(PrivateModifierPrefix)
                 .Append(export.RequiresUnsafeSignature ? "unsafe " : string.Empty)
                 .Append("delegate ")
                 .Append(export.ReturnTypeName)
@@ -141,7 +144,7 @@ internal static class NativeApiSourceEmitter
         }
 
         sb.Append(indent)
-            .Append("private ")
+            .Append(PrivateModifierPrefix)
             .Append(readonlyModifier)
             .Append(UnmanagedLibraryTypeName)
             .Append(nullableSuffix)
@@ -152,7 +155,7 @@ internal static class NativeApiSourceEmitter
             var export = model.Exports[i];
             var delegateNullable = (export.Optional || model.HasCollidingConstructor) ? "?" : string.Empty;
             sb.Append(indent)
-                .Append("private ")
+                .Append(PrivateModifierPrefix)
                 .Append(readonlyModifier)
                 .Append("__NativeDelegate_")
                 .Append(i)
@@ -241,8 +244,9 @@ internal static class NativeApiSourceEmitter
         for (var i = 0; i < model.Exports.Length; i++)
         {
             var export = model.Exports[i];
+            var indexText = FormatIndex(i);
             var fpType = BuildFunctionPointerType(export);
-            var convertExpr = "(" + fpType + ")__addr_" + i;
+            var convertExpr = "(" + fpType + ")__addr_" + indexText;
             EmitSingleExportBinding(sb, model.TypeName, export, i, convertExpr, unsafeIndent, isFunctionPointer: true);
         }
 
@@ -257,8 +261,9 @@ internal static class NativeApiSourceEmitter
         for (var i = 0; i < model.Exports.Length; i++)
         {
             var export = model.Exports[i];
-            var delType = "__NativeDelegate_" + i;
-            var convertExpr = MarshalTypeName + ".GetDelegateForFunctionPointer<" + delType + ">(__addr_" + i + ")";
+            var indexText = FormatIndex(i);
+            var delType = "__NativeDelegate_" + indexText;
+            var convertExpr = MarshalTypeName + ".GetDelegateForFunctionPointer<" + delType + ">(__addr_" + indexText + ")";
             EmitSingleExportBinding(sb, model.TypeName, export, i, convertExpr, bodyIndent, isFunctionPointer: false);
         }
     }
@@ -281,7 +286,7 @@ internal static class NativeApiSourceEmitter
 
         if (export.Optional)
         {
-            sb.Append(indent).Append("this.__fp_").Append(index).Append(" = (");
+            sb.Append(indent).Append(FunctionPointerFieldPrefix).Append(index).Append(" = (");
             AppendTryGetExportChain(sb, export, index, "||", indent + "    ");
             sb.Append(")\n");
             sb.Append(indent).Append("    ? ").Append(convertAddrExpr).Append('\n');
@@ -298,7 +303,7 @@ internal static class NativeApiSourceEmitter
             .Append(EscapeStringLiteral(BuildMissingRequiredMessage(typeName, export)))
             .Append("\");\n");
         sb.Append(indent).Append("}\n");
-        sb.Append(indent).Append("this.__fp_").Append(index).Append(" = ").Append(convertAddrExpr).Append(";\n");
+        sb.Append(indent).Append(FunctionPointerFieldPrefix).Append(index).Append(" = ").Append(convertAddrExpr).Append(";\n");
     }
 
     private static void EmitSimpleExportBinding(
@@ -313,7 +318,7 @@ internal static class NativeApiSourceEmitter
         if (export.Optional)
         {
             sb.Append(indent)
-                .Append("this.__fp_")
+                .Append(FunctionPointerFieldPrefix)
                 .Append(index)
                 .Append(" = library.TryGetExport(\"")
                 .Append(escapedExport)
@@ -329,7 +334,7 @@ internal static class NativeApiSourceEmitter
         {
             var fpType = BuildFunctionPointerType(export);
             sb.Append(indent)
-                .Append("this.__fp_")
+                .Append(FunctionPointerFieldPrefix)
                 .Append(index)
                 .Append(" = (")
                 .Append(fpType)
@@ -340,7 +345,7 @@ internal static class NativeApiSourceEmitter
         else
         {
             sb.Append(indent)
-                .Append("this.__fp_")
+                .Append(FunctionPointerFieldPrefix)
                 .Append(index)
                 .Append(" = ")
                 .Append(MarshalTypeName)
@@ -495,8 +500,9 @@ internal static class NativeApiSourceEmitter
         sb.Append(bodyIndent).Append("unsafe\n");
         sb.Append(bodyIndent).Append("{\n");
         var innerIndent = bodyIndent + "    ";
+        var fieldExpr = FunctionPointerFieldPrefix + FormatIndex(index);
 
-        EmitNullCheck(sb, model, export, "this.__fp_" + index, isPointer: true, innerIndent);
+        EmitNullCheck(sb, model, export, fieldExpr, isPointer: true, innerIndent);
         EmitOutParameterDefaults(sb, export, innerIndent);
 
         var argExprs = new string[export.Parameters.Length];
@@ -513,7 +519,7 @@ internal static class NativeApiSourceEmitter
             EmitInvokeAndKeepAlive(
                 sb,
                 export,
-                "this.__fp_" + index,
+                fieldExpr,
                 argExprs,
                 resultVar,
                 emitLastErrorCapture: export.SetLastError,
@@ -525,7 +531,7 @@ internal static class NativeApiSourceEmitter
             EmitInvokeAndKeepAlive(
                 sb,
                 export,
-                "this.__fp_" + index,
+                fieldExpr,
                 argExprs,
                 resultVar,
                 emitLastErrorCapture: export.SetLastError,
@@ -572,15 +578,16 @@ internal static class NativeApiSourceEmitter
         for (var i = 0; i < export.Parameters.Length; i++)
         {
             var param = export.Parameters[i];
+            var indexText = FormatIndex(i);
             if (param.StringMarshalKind == NativeStringMarshalKind.Utf8)
             {
-                var utf8Var = PickUniqueLocalName(export, "__utf8_" + i);
+                var utf8Var = PickUniqueLocalName(export, "__utf8_" + indexText);
                 stringVars[i] = utf8Var;
                 EmitUtf8MarshalLocal(sb, export, param, i, utf8Var, capabilities.SupportsNativeUtf8Scope, indent);
             }
             else if (param.StringMarshalKind == NativeStringMarshalKind.Ansi)
             {
-                var ansiVar = PickUniqueLocalName(export, "__ansi_" + i);
+                var ansiVar = PickUniqueLocalName(export, "__ansi_" + indexText);
                 stringVars[i] = ansiVar;
                 EmitAnsiMarshalLocal(sb, export, param, i, ansiVar, capabilities.SupportsNativeAnsiScope, indent);
             }
@@ -590,7 +597,7 @@ internal static class NativeApiSourceEmitter
             }
             else if (IsReadOnlyByRefPointer(param))
             {
-                var copyVar = PickUniqueLocalName(export, "__in_" + i);
+                var copyVar = PickUniqueLocalName(export, "__in_" + indexText);
                 sb.Append(indent).Append("var ").Append(copyVar).Append(" = ").Append(param.EscapedName).Append(";\n");
                 argExprs[i] = "&" + copyVar;
             }
@@ -614,8 +621,8 @@ internal static class NativeApiSourceEmitter
         var fixedCount = 0;
         for (var i = 0; i < export.Parameters.Length; i++)
         {
-            var param = export.Parameters[i];
-            if (!TryEmitSingleFixedPin(sb, export, param, i, capabilities, stringVars[i], out var ptrVar, indent))
+            var ptrVar = TryEmitSingleFixedPin(sb, export, i, capabilities, stringVars[i], indent);
+            if (ptrVar is null)
             {
                 continue;
             }
@@ -627,55 +634,54 @@ internal static class NativeApiSourceEmitter
         return fixedCount;
     }
 
-    private static bool TryEmitSingleFixedPin(
+    private static string? TryEmitSingleFixedPin(
         StringBuilder sb,
         NativeExportModel export,
-        NativeParameterModel param,
         int index,
         CompilationCapabilities capabilities,
         string? stringVar,
-        out string ptrVar,
         string indent)
     {
+        var param = export.Parameters[index];
+        var indexText = FormatIndex(index);
         if (param.StringMarshalKind == NativeStringMarshalKind.Utf8)
         {
-            ptrVar = PickUniqueLocalName(export, "__p_" + index);
+            var ptrVar = PickUniqueLocalName(export, "__p_" + indexText);
             var utf8Expr = capabilities.SupportsNativeUtf8Scope ? stringVar + ".NullTerminatedBytes" : stringVar;
             sb.Append(indent).Append("fixed (byte* ").Append(ptrVar).Append(" = ").Append(utf8Expr).Append(")\n");
-            return true;
+            return ptrVar;
         }
 
         if (param.StringMarshalKind == NativeStringMarshalKind.Ansi)
         {
-            ptrVar = PickUniqueLocalName(export, "__p_" + index);
+            var ptrVar = PickUniqueLocalName(export, "__p_" + indexText);
             var ansiExpr = capabilities.SupportsNativeAnsiScope ? stringVar + ".NullTerminatedBytes" : stringVar;
             sb.Append(indent).Append("fixed (byte* ").Append(ptrVar).Append(" = ").Append(ansiExpr).Append(")\n");
-            return true;
+            return ptrVar;
         }
 
         if (param.StringMarshalKind == NativeStringMarshalKind.Utf16)
         {
-            ptrVar = PickUniqueLocalName(export, "__p_" + index);
+            var ptrVar = PickUniqueLocalName(export, "__p_" + indexText);
             sb.Append(indent).Append("fixed (char* ").Append(ptrVar).Append(" = ").Append(param.EscapedName).Append(")\n");
-            return true;
+            return ptrVar;
         }
 
         if (param.RefKind is NativeParameterRefKind.Ref or NativeParameterRefKind.Out)
         {
-            ptrVar = PickUniqueLocalName(export, "__p_" + index);
+            var ptrVar = PickUniqueLocalName(export, "__p_" + indexText);
             sb.Append(indent).Append("fixed (").Append(param.TypeName).Append("* ").Append(ptrVar).Append(" = &").Append(param.EscapedName).Append(")\n");
-            return true;
+            return ptrVar;
         }
 
         if (param.RefKind is NativeParameterRefKind.In or NativeParameterRefKind.RefReadOnly && !param.RequiresUnsafe)
         {
-            ptrVar = PickUniqueLocalName(export, "__p_" + index);
+            var ptrVar = PickUniqueLocalName(export, "__p_" + indexText);
             sb.Append(indent).Append("fixed (").Append(param.TypeName).Append("* ").Append(ptrVar).Append(" = &").Append(UnsafeTypeName).Append(".AsRef(in ").Append(param.EscapedName).Append("))\n");
-            return true;
+            return ptrVar;
         }
 
-        ptrVar = string.Empty;
-        return false;
+        return null;
     }
 
     private static void EmitFrameworkDelegateMethodBody(
@@ -694,15 +700,16 @@ internal static class NativeApiSourceEmitter
         for (var i = 0; i < export.Parameters.Length; i++)
         {
             var param = export.Parameters[i];
+            var indexText = FormatIndex(i);
             if (param.StringMarshalKind == NativeStringMarshalKind.Utf8)
             {
-                var utf8Var = PickUniqueLocalName(export, "__utf8_" + i);
+                var utf8Var = PickUniqueLocalName(export, "__utf8_" + indexText);
                 EmitUtf8MarshalLocal(sb, export, param, i, utf8Var, useScope: false, bodyIndent);
                 argExprs[i] = utf8Var;
             }
             else if (param.StringMarshalKind == NativeStringMarshalKind.Ansi)
             {
-                var ansiVar = PickUniqueLocalName(export, "__ansi_" + i);
+                var ansiVar = PickUniqueLocalName(export, "__ansi_" + indexText);
                 EmitAnsiMarshalLocal(sb, export, param, i, ansiVar, useScope: false, bodyIndent);
                 argExprs[i] = ansiVar;
             }
@@ -765,7 +772,7 @@ internal static class NativeApiSourceEmitter
             return;
         }
 
-        var lenVar = PickUniqueLocalName(export, "__utf8_len_" + index);
+        var lenVar = PickUniqueLocalName(export, "__utf8_len_" + FormatIndex(index));
         sb.Append(indent).Append("byte[]? ").Append(utf8Var).Append(" = null;\n");
         sb.Append(indent).Append("if (").Append(param.EscapedName).Append(" is not null)\n");
         sb.Append(indent).Append("{\n");
@@ -818,7 +825,7 @@ internal static class NativeApiSourceEmitter
             return;
         }
 
-        var lenVar = PickUniqueLocalName(export, "__ansi_len_" + index);
+        var lenVar = PickUniqueLocalName(export, "__ansi_len_" + FormatIndex(index));
         var writeStrictArg = param.StringMarshalStrict ? string.Empty : ", truncate: false, strict: false";
         sb.Append(indent).Append("byte[]? ").Append(ansiVar).Append(" = null;\n");
         sb.Append(indent).Append("if (").Append(param.EscapedName).Append(" is not null)\n");
@@ -1068,17 +1075,25 @@ internal static class NativeApiSourceEmitter
         };
     }
 
+    private static string FormatIndex(int value) => value.ToString(CultureInfo.InvariantCulture);
+
     private static string PickUniqueLocalName(
         NativeExportModel export,
         string baseName)
     {
-        var candidate = baseName;
-        var suffix = 0;
-        while (HasParameterNamed(export, candidate))
+        if (!HasParameterNamed(export, baseName))
         {
-            candidate = baseName + "_" + suffix;
+            return baseName;
+        }
+
+        var suffix = 0;
+        string candidate;
+        do
+        {
+            candidate = baseName + "_" + FormatIndex(suffix);
             suffix++;
         }
+        while (HasParameterNamed(export, candidate));
 
         return candidate;
     }

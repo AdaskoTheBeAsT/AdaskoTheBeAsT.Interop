@@ -356,7 +356,7 @@ public static class ComVariantBuffer
     }
 
     private static void FreeExistingBstrInSlot(
-        Span<byte> buffer,
+        ReadOnlySpan<byte> buffer,
         int offset)
     {
         if (BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(offset, sizeof(ushort))) != VtBstr)

@@ -10,21 +10,13 @@ namespace AdaskoTheBeAsT.Interop.Execution.Hosting;
 /// exits.
 /// </summary>
 /// <typeparam name="TSession">The session type exposed to submitted work items.</typeparam>
-public sealed class ExecutionWorkerPoolHostedService<TSession> : IHostedService
+/// <param name="pool">The pool to drive. Must not be <see langword="null"/>.</param>
+/// <exception cref="ArgumentNullException"><paramref name="pool"/> is <see langword="null"/>.</exception>
+public sealed class ExecutionWorkerPoolHostedService<TSession>(IExecutionWorkerPool<TSession> pool) : IHostedService
     where TSession : class
 {
-    private readonly IExecutionWorkerPool<TSession> _pool;
+    private readonly IExecutionWorkerPool<TSession> _pool = pool ?? throw new ArgumentNullException(nameof(pool));
     private readonly ExecutionShutdownMode? _shutdownMode;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ExecutionWorkerPoolHostedService{TSession}"/> class.
-    /// </summary>
-    /// <param name="pool">The pool to drive. Must not be <see langword="null"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="pool"/> is <see langword="null"/>.</exception>
-    public ExecutionWorkerPoolHostedService(IExecutionWorkerPool<TSession> pool)
-    {
-        _pool = pool ?? throw new ArgumentNullException(nameof(pool));
-    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ExecutionWorkerPoolHostedService{TSession}"/> class

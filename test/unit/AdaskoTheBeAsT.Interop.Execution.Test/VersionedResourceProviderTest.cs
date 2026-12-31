@@ -66,7 +66,7 @@ public sealed class VersionedResourceProviderTest
                 lease2.Resource.Should().BeSameAs(lease1.Resource);
             }
 
-            created.Should().HaveCount(1);
+            created.Should().ContainSingle();
             events.Should().Equal(1L);
 
             // Reload while lease1 is still held: v1 stays alive until lease1 disposes
@@ -99,7 +99,7 @@ public sealed class VersionedResourceProviderTest
             },
             loadImmediately: true);
 
-        created.Should().HaveCount(1);
+        created.Should().ContainSingle();
         provider.CurrentVersion.Should().Be(1);
         provider.HasResource.Should().BeTrue();
         provider.TryAcquire(out var lease).Should().BeTrue();
@@ -354,8 +354,8 @@ public sealed class VersionedResourceProviderTest
     [Fact]
     public async Task ConcurrentDisposeDuringSlowFactory_ShouldReleaseNewlyCreatedResourceImmediatelyAsync()
     {
-        using var enteredFactory = new ManualResetEventSlim(false);
-        using var allowFactoryFinish = new ManualResetEventSlim(false);
+        using var enteredFactory = new ManualResetEventSlim(initialState: false);
+        using var allowFactoryFinish = new ManualResetEventSlim(initialState: false);
         var created = new TrackedResource(42);
 
         var provider = new VersionedResourceProvider<TrackedResource>(() =>
@@ -433,10 +433,14 @@ public sealed class VersionedResourceProviderTest
 
         public void EnsureAlive()
         {
+#if NET10_0_OR_GREATER
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposedCount) != 0, this);
+#else
             if (Volatile.Read(ref _disposedCount) != 0)
             {
                 throw new ObjectDisposedException(nameof(TrackedResource));
             }
+#endif
         }
 
         public void Dispose() => Interlocked.Increment(ref _disposedCount);

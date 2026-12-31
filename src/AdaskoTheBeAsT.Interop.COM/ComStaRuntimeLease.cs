@@ -24,8 +24,6 @@ public sealed class ComStaRuntimeLease : IDisposable
     private readonly Thread _ownerThread;
     private readonly uint _ownerNativeThreadId;
     private readonly IComActivationScope _activationScope;
-    private readonly bool _comInitialized;
-    private readonly bool _oleInitialized;
     private readonly Action? _uninitializeOle;
     private readonly Action _uninitializeCom;
     private readonly Func<uint> _getCurrentNativeThreadId;
@@ -44,8 +42,8 @@ public sealed class ComStaRuntimeLease : IDisposable
         _ownerNativeThreadId = getCurrentNativeThreadId();
 #pragma warning restore CC0031
         _activationScope = activationScope;
-        _comInitialized = comInitialized;
-        _oleInitialized = oleInitialized;
+        IsStaInitialized = comInitialized;
+        IsOleInitialized = oleInitialized;
         _uninitializeOle = uninitializeOle;
         _uninitializeCom = uninitializeCom;
         _getCurrentNativeThreadId = getCurrentNativeThreadId;
@@ -79,12 +77,12 @@ public sealed class ComStaRuntimeLease : IDisposable
     /// Gets a value indicating whether this lease entered a balanced <c>CoInitializeEx(COINIT_APARTMENTTHREADED)</c>
     /// STA apartment count on the owning thread.
     /// </summary>
-    public bool IsStaInitialized => _comInitialized;
+    public bool IsStaInitialized { get; }
 
     /// <summary>
     /// Gets a value indicating whether this lease entered a balanced <c>OleInitialize</c> count on the owning thread.
     /// </summary>
-    public bool IsOleInitialized => _oleInitialized;
+    public bool IsOleInitialized { get; }
 
     /// <summary>
     /// Initializes STA COM (and optionally OLE) state on the current thread when it is an STA thread,
@@ -137,16 +135,19 @@ public sealed class ComStaRuntimeLease : IDisposable
         EnsureWindowsPlatform();
         ValidateDescriptors(descriptors);
 
-        return ActivateCore(
-            initializeOle,
-            beforeActivate,
+        var hooks = new ComStaRuntimeHooks(
             isCurrentThreadSta: static () => Thread.CurrentThread.GetApartmentState() == ApartmentState.STA,
             ensureStaThreadWarmed: NanoServerOptions.EnsureCurrentStaThreadInitialized,
             initializeComSta: static () => NativeMethods.CoInitializeEx(IntPtr.Zero, NativeMethods.COINIT_APARTMENTTHREADED),
             uninitializeCom: NativeMethods.CoUninitialize,
             initializeOleWithFallbackSelection: InitializeOleRuntime,
-            activateScope: () => Executor.Activate(descriptors, options),
             getCurrentNativeThreadId: NativeMethods.GetCurrentThreadId);
+
+        return ActivateCore(
+            initializeOle,
+            beforeActivate,
+            activateScope: () => Executor.Activate(descriptors, options),
+            hooks);
     }
 
     /// <summary>
@@ -168,12 +169,12 @@ public sealed class ComStaRuntimeLease : IDisposable
         Exception? primary = null;
         primary = InvokeCleanupStep(_activationScope.Dispose, primary);
 
-        if (_oleInitialized && _uninitializeOle is not null)
+        if (IsOleInitialized && _uninitializeOle is not null)
         {
             primary = InvokeCleanupStep(_uninitializeOle, primary);
         }
 
-        if (_comInitialized)
+        if (IsStaInitialized)
         {
             primary = InvokeCleanupStep(_uninitializeCom, primary);
         }
@@ -188,13 +189,8 @@ public sealed class ComStaRuntimeLease : IDisposable
     internal static ComStaRuntimeLease ActivateCore(
         bool initializeOle,
         Action? beforeActivate,
-        Func<bool> isCurrentThreadSta,
-        Action ensureStaThreadWarmed,
-        Func<int> initializeComSta,
-        Action uninitializeCom,
-        Func<Action> initializeOleWithFallbackSelection,
         Func<ComCreateResult<IComActivationScope>> activateScope,
-        Func<uint> getCurrentNativeThreadId)
+        ComStaRuntimeHooks hooks)
     {
         var comInitialized = false;
         var oleInitialized = false;
@@ -203,13 +199,11 @@ public sealed class ComStaRuntimeLease : IDisposable
         try
         {
 #pragma warning disable CC0031 // Only internally supplied non-null delegates reach ActivateCore.
-            if (isCurrentThreadSta())
+            if (hooks.IsCurrentThreadSta())
             {
                 EnterStaApartment(
                     initializeOle,
-                    ensureStaThreadWarmed,
-                    initializeComSta,
-                    initializeOleWithFallbackSelection,
+                    hooks,
                     ref comInitialized,
                     ref oleInitialized,
                     ref uninitializeOle);
@@ -234,29 +228,27 @@ public sealed class ComStaRuntimeLease : IDisposable
                 comInitialized,
                 oleInitialized,
                 uninitializeOle,
-                uninitializeCom,
-                getCurrentNativeThreadId);
+                hooks.UninitializeCom,
+                hooks.GetCurrentNativeThreadId);
         }
         catch
         {
-            RollbackApartment(oleInitialized, uninitializeOle, comInitialized, uninitializeCom);
+            RollbackApartment(oleInitialized, uninitializeOle, comInitialized, hooks.UninitializeCom);
             throw;
         }
     }
 
     private static void EnterStaApartment(
         bool initializeOle,
-        Action ensureStaThreadWarmed,
-        Func<int> initializeComSta,
-        Func<Action> initializeOleWithFallbackSelection,
+        ComStaRuntimeHooks hooks,
         ref bool comInitialized,
         ref bool oleInitialized,
         ref Action? uninitializeOle)
     {
 #pragma warning disable CC0031 // Only internally supplied non-null delegates reach EnterStaApartment.
-        ensureStaThreadWarmed();
+        hooks.EnsureStaThreadWarmed();
 
-        var comHr = initializeComSta();
+        var comHr = hooks.InitializeComSta();
         if (comHr == NativeMethods.RPC_E_CHANGED_MODE)
         {
             var inner = new COMException(
@@ -287,7 +279,7 @@ public sealed class ComStaRuntimeLease : IDisposable
 
         if (initializeOle)
         {
-            uninitializeOle = initializeOleWithFallbackSelection();
+            uninitializeOle = hooks.InitializeOleWithFallbackSelection();
             oleInitialized = true;
         }
 #pragma warning restore CC0031

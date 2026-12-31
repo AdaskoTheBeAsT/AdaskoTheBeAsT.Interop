@@ -220,7 +220,7 @@ public sealed class NativeApiDiagnosticsTests
         diag.Location.Should().NotBe(Location.None);
         diag.Location.GetLineSpan().Path.Should().Be("TestApi.cs");
         diag.Location.GetLineSpan().StartLinePosition.Line.Should().Be(9);
-        diag.Location.SourceSpan.Length.Should().BeGreaterThan(0);
+        diag.Location.SourceSpan.Length.Should().BePositive();
         outcome.GeneratedSources.Should().BeEmpty();
     }
 

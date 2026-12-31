@@ -83,10 +83,14 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
         TResource initialResource,
         Action<TResource>? releaseResource = null)
     {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(initialResource);
+#else
         if (initialResource is null)
         {
             throw new ArgumentNullException(nameof(initialResource));
         }
+#endif
 
         _releaseResource = releaseResource;
         _version = 1;
@@ -123,6 +127,10 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
     /// When <see langword="null"/>, resources implementing <see cref="IDisposable"/> are disposed automatically.
     /// </param>
     /// <returns>An empty manual provider with <see cref="CurrentVersion"/> equal to <c>0</c>.</returns>
+    [SuppressMessage(
+        "Design",
+        "MA0018:Do not declare static members on generic types",
+        Justification = "Factory method constructs an initially empty VersionedResourceProvider<TResource> without requiring a separate non-generic companion type.")]
     public static VersionedResourceProvider<TResource> CreateManual(
         Action<TResource>? releaseResource = null) =>
         new(releaseResource);
@@ -133,7 +141,7 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
         lock (_gate)
         {
             ThrowIfDisposed();
-            if (_current is not null && _current.TryAddRef())
+            if (_current?.TryAddRef() == true)
             {
                 return new VersionedResourceLease<TResource>(_current);
             }
@@ -148,8 +156,7 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
         lock (_gate)
         {
             if (Volatile.Read(ref _disposed) == 0
-                && _current is not null
-                && _current.TryAddRef())
+                && _current?.TryAddRef() == true)
             {
                 lease = new VersionedResourceLease<TResource>(_current);
                 return true;
@@ -227,10 +234,14 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
     /// <inheritdoc />
     public long Swap(TResource resource)
     {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(resource);
+#else
         if (resource is null)
         {
             throw new ArgumentNullException(nameof(resource));
         }
+#endif
 
         lock (_reloadGate)
         {
@@ -247,10 +258,14 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
     /// <inheritdoc />
     public VersionedResourceLease<TResource> SwapAndAcquire(TResource resource)
     {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(resource);
+#else
         if (resource is null)
         {
             throw new ArgumentNullException(nameof(resource));
         }
+#endif
 
         lock (_reloadGate)
         {
@@ -302,7 +317,7 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
             lock (_gate)
             {
                 ThrowIfDisposed();
-                if (_current is not null && _current.TryAddRef())
+                if (_current?.TryAddRef() == true)
                 {
                     return new VersionedResourceLease<TResource>(_current);
                 }
@@ -419,9 +434,13 @@ public sealed class VersionedResourceProvider<TResource> : IVersionedResourcePro
 
     private void ThrowIfDisposed()
     {
+#if NET8_0_OR_GREATER
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+#else
         if (Volatile.Read(ref _disposed) != 0)
         {
             throw new ObjectDisposedException(TypeName);
         }
+#endif
     }
 }

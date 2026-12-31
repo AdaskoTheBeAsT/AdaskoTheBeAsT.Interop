@@ -35,7 +35,7 @@ public sealed class NativeApiAttribute : Attribute
 
     /// <summary>
     /// Gets the default unmanaged calling convention for exports declared on this type, or
-    /// <c>default</c> (<c>0</c>) when each export specifies its own calling convention.
+    /// <see langword="default"/> (<c>0</c>) when each export specifies its own calling convention.
     /// </summary>
     public CallingConvention CallingConvention { get; }
 

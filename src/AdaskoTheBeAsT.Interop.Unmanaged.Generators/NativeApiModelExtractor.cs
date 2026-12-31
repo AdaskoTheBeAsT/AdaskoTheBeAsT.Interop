@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -335,7 +336,7 @@ internal static class NativeApiModelExtractor
         foreach (var syntaxRef in typeSymbol.DeclaringSyntaxReferences)
         {
             if (syntaxRef.GetSyntax() is not ClassDeclarationSyntax candidate
-                || candidate.AttributeLists.Count == 0)
+                || !candidate.AttributeLists.Any())
             {
                 continue;
             }
@@ -643,7 +644,10 @@ internal static class NativeApiModelExtractor
             1 => Assign(NativeCallingConventionKind.Unsupported, "CallingConvention.Winapi", out label),
             4 => Assign(NativeCallingConventionKind.Unsupported, "CallingConvention.ThisCall", out label),
             5 => Assign(NativeCallingConventionKind.Unsupported, "CallingConvention.FastCall", out label),
-            _ => Assign(NativeCallingConventionKind.Unsupported, "CallingConvention(" + intValue + ")", out label),
+            _ => Assign(
+                NativeCallingConventionKind.Unsupported,
+                "CallingConvention(" + intValue.ToString(CultureInfo.InvariantCulture) + ")",
+                out label),
         };
     }
 
@@ -677,63 +681,82 @@ internal static class NativeApiModelExtractor
         out bool isValid)
     {
         isValid = true;
-        foreach (var named in exportAttribute.NamedArguments)
+        if (!TryGetNamedArgument(exportAttribute, "AlternateNames", out var alternateNamesArg)
+            || alternateNamesArg.IsNull
+            || alternateNamesArg.Kind != TypedConstantKind.Array)
         {
-            if (!string.Equals(named.Key, "AlternateNames", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            return EquatableArray<string>.Empty;
+        }
 
-            if (named.Value.IsNull || named.Value.Kind != TypedConstantKind.Array)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrEmpty(primaryExportName))
+        {
+            seen.Add(primaryExportName!);
+        }
+
+        var builder = ImmutableArray.CreateBuilder<string>(alternateNamesArg.Values.Length);
+        for (var i = 0; i < alternateNamesArg.Values.Length; i++)
+        {
+            if (!TryGetValidAlternateName(alternateNamesArg.Values[i], out var candidate))
             {
+                diagnostics.Add(CreateDiagnostic(
+                    DiagnosticDescriptors.InvalidNativeExportDeclaration,
+                    methodLocation,
+                    methodName,
+                    "alternate export symbol names must be non-empty strings without NUL characters."));
+                isValid = false;
                 return EquatableArray<string>.Empty;
             }
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            if (!string.IsNullOrEmpty(primaryExportName))
+            if (seen.Add(candidate))
             {
-                seen.Add(primaryExportName!);
+                builder.Add(candidate);
             }
-
-            var builder = ImmutableArray.CreateBuilder<string>(named.Value.Values.Length);
-            for (var i = 0; i < named.Value.Values.Length; i++)
-            {
-                var candidate = named.Value.Values[i].Value as string;
-                if (candidate is null || string.IsNullOrWhiteSpace(candidate) || candidate.IndexOf(' ') >= 0)
-                {
-                    diagnostics.Add(CreateDiagnostic(
-                        DiagnosticDescriptors.InvalidNativeExportDeclaration,
-                        methodLocation,
-                        methodName,
-                        "alternate export symbol names must be non-empty strings without NUL characters."));
-                    isValid = false;
-                    return EquatableArray<string>.Empty;
-                }
-
-                if (seen.Add(candidate))
-                {
-                    builder.Add(candidate);
-                }
-            }
-
-            return new EquatableArray<string>(builder.ToImmutable());
         }
 
-        return EquatableArray<string>.Empty;
+        return new EquatableArray<string>(builder.ToImmutable());
+    }
+
+    private static bool TryGetNamedArgument(
+        AttributeData attribute,
+        string argumentName,
+        out TypedConstant value)
+    {
+        for (var i = 0; i < attribute.NamedArguments.Length; i++)
+        {
+            var named = attribute.NamedArguments[i];
+            if (string.Equals(named.Key, argumentName, StringComparison.Ordinal))
+            {
+                value = named.Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
+    private static bool TryGetValidAlternateName(
+        TypedConstant element,
+        out string candidate)
+    {
+        if (element.Value is string value
+            && !string.IsNullOrWhiteSpace(value)
+            && value.IndexOf('\0') < 0)
+        {
+            candidate = value;
+            return true;
+        }
+
+        candidate = string.Empty;
+        return false;
     }
 
     private static bool ExtractOptionalFlag(AttributeData exportAttribute)
     {
-        foreach (var named in exportAttribute.NamedArguments)
-        {
-            if (string.Equals(named.Key, "Optional", StringComparison.Ordinal)
-                && named.Value.Value is bool optionalValue)
-            {
-                return optionalValue;
-            }
-        }
-
-        return false;
+        return TryGetNamedArgument(exportAttribute, "Optional", out var optionalArg)
+               && optionalArg.Value is bool optionalValue
+               && optionalValue;
     }
 
     private static bool HasUnmanagedLibraryConstructor(INamedTypeSymbol typeSymbol)

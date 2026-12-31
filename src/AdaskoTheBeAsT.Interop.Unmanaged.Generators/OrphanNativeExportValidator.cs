@@ -30,19 +30,12 @@ internal static class OrphanNativeExportValidator
             return null;
         }
 
-        Location rawLocation;
-        if (context.TargetNode is MethodDeclarationSyntax methodSyntax)
-        {
-            rawLocation = methodSyntax.Identifier.GetLocation();
-        }
-        else if (methodSymbol.Locations.Length > 0)
-        {
-            rawLocation = methodSymbol.Locations[0];
-        }
-        else
-        {
-            rawLocation = Location.None;
-        }
+        var fallbackLocation = methodSymbol.Locations.Length > 0
+            ? methodSymbol.Locations[0]
+            : Location.None;
+        var rawLocation = context.TargetNode is MethodDeclarationSyntax methodSyntax
+            ? methodSyntax.Identifier.GetLocation()
+            : fallbackLocation;
 
         return new DiagnosticInfo(
             DiagnosticDescriptors.InvalidNativeExportDeclaration,

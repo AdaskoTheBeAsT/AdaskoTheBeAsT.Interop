@@ -14,8 +14,6 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
 
     private readonly Func<ExecutionShutdownMode, Task>? _onDrainedAsync;
     private readonly Func<bool>? _isReentrant;
-    private readonly ExecutionShutdownMode _defaultShutdownMode;
-    private readonly TimeSpan _disposeTimeout;
 #if NET9_0_OR_GREATER
     private readonly Lock _syncRoot = new();
 #else
@@ -68,9 +66,9 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
         ExecutionHelpers.ValidateDisposeTimeout(resolvedTimeout, nameof(disposeTimeout));
 
         _onDrainedAsync = onDrainedAsync;
-        _defaultShutdownMode = defaultShutdownMode;
+        DefaultShutdownMode = defaultShutdownMode;
         _effectiveShutdownMode = (int)defaultShutdownMode;
-        _disposeTimeout = resolvedTimeout;
+        DisposeTimeout = resolvedTimeout;
         _isReentrant = isReentrant;
     }
 
@@ -88,7 +86,7 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
     public bool IsPendingCancellationRequested => Volatile.Read(ref _cancelPending) != 0;
 
     /// <summary>Gets the configured default <see cref="ExecutionShutdownMode"/>.</summary>
-    public ExecutionShutdownMode DefaultShutdownMode => _defaultShutdownMode;
+    public ExecutionShutdownMode DefaultShutdownMode { get; }
 
     /// <summary>
     /// Gets the effective <see cref="ExecutionShutdownMode"/>. Before shutdown begins this
@@ -98,7 +96,7 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
     public ExecutionShutdownMode EffectiveShutdownMode => (ExecutionShutdownMode)Volatile.Read(ref _effectiveShutdownMode);
 
     /// <summary>Gets the timeout bound applied by synchronous <see cref="Dispose"/>.</summary>
-    public TimeSpan DisposeTimeout => _disposeTimeout;
+    public TimeSpan DisposeTimeout { get; }
 
     /// <summary>
     /// Creates an <see cref="ExecutionPipelineCoordinator"/> wired to an
@@ -197,12 +195,22 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
     /// <exception cref="ObjectDisposedException">Pipeline shutdown has already been requested.</exception>
     public ExecutionPipelineLease Enter()
     {
-        if (!TryEnter(out var lease))
-        {
-            throw new ObjectDisposedException(nameof(ExecutionPipelineCoordinator));
-        }
+        ThrowIfReentrant();
 
-        return lease;
+        lock (_syncRoot)
+        {
+#if NET8_0_OR_GREATER
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _stopped) != 0, this);
+#else
+            if (Volatile.Read(ref _stopped) != 0)
+            {
+                throw new ObjectDisposedException(nameof(ExecutionPipelineCoordinator));
+            }
+#endif
+
+            _activeOperations++;
+            return new ExecutionPipelineLease(this);
+        }
     }
 
     /// <summary>
@@ -259,7 +267,7 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
         {
             if (_shutdownTask is null)
             {
-                var effectiveMode = shutdownMode ?? _defaultShutdownMode;
+                var effectiveMode = shutdownMode ?? DefaultShutdownMode;
                 Volatile.Write(ref _effectiveShutdownMode, (int)effectiveMode);
                 if (effectiveMode == ExecutionShutdownMode.CancelPending)
                 {
@@ -293,7 +301,7 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
     /// <returns>A <see cref="ValueTask"/> that completes when the pipeline finishes draining and tearing down.</returns>
     public ValueTask DisposeAsync()
     {
-        return new ValueTask(ShutdownAsync());
+        return new ValueTask(ShutdownAsync(shutdownMode: null, CancellationToken.None));
     }
 
     /// <summary>
@@ -302,8 +310,8 @@ public sealed class ExecutionPipelineCoordinator : IDisposable, IAsyncDisposable
     /// </summary>
     public void Dispose()
     {
-        var shutdownTask = ShutdownAsync();
-        var timeout = _disposeTimeout;
+        var shutdownTask = ShutdownAsync(shutdownMode: null, CancellationToken.None);
+        var timeout = DisposeTimeout;
 
         // Safe sync-over-async (VSTHRD002 disabled): _shutdownTask runs via Task.Run on the
         // thread pool with CancellationToken.None and no captured SynchronizationContext, and

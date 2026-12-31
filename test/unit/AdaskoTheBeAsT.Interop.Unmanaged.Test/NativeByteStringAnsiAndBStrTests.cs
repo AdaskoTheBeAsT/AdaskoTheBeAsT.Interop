@@ -35,7 +35,7 @@ public sealed class NativeByteStringAnsiAndBStrTests
 
         Action validateNul = () => NativeByteString.ValidateNoEmbeddedNull("A\0B");
         validateNul.Should().Throw<ArgumentException>();
-        NativeByteString.ValidateNoEmbeddedNull(null);
+        NativeByteString.ValidateNoEmbeddedNull(value: null);
         NativeByteString.ValidateNoEmbeddedNull("clean");
     }
 
@@ -78,7 +78,7 @@ public sealed class NativeByteStringAnsiAndBStrTests
     public void InvokeWithNullTerminatedAnsi_HandlesNullEmptyStackAndLargeInputs()
     {
         var nullResult = NativeByteString.InvokeWithNullTerminatedAnsi(
-            null,
+            value: null,
             state: 7,
             static (ptr, len, s) => (ptr, len, s));
         nullResult.ptr.Should().Be(IntPtr.Zero);
@@ -122,7 +122,7 @@ public sealed class NativeByteStringAnsiAndBStrTests
         NativeByteString.ReadNullTerminatedUtf16(units.AsSpan(4, 2)).Should().Be("XY");
 
         Span<byte> stackBuf = stackalloc byte[32];
-        using (var nullScope = NativeByteString.RentNullTerminatedAnsi(null, stackBuf))
+        using (var nullScope = NativeByteString.RentNullTerminatedAnsi(value: null, stackBuf))
         {
             nullScope.IsNull.Should().BeTrue();
             nullScope.IsPooled.Should().BeFalse();
@@ -139,15 +139,13 @@ public sealed class NativeByteStringAnsiAndBStrTests
         }
 
         var largeText = new string('Z', 64);
-        using (var pooledScope = NativeByteString.RentNullTerminatedAnsi(largeText, stackBuf))
-        {
-            pooledScope.IsNull.Should().BeFalse();
-            pooledScope.IsPooled.Should().BeTrue();
-            pooledScope.PayloadLength.Should().Be(64);
-            NativeByteString.ReadNullTerminatedAnsi(pooledScope.NullTerminatedBytes).Should().Be(largeText);
-            pooledScope.Dispose();
-            pooledScope.IsPooled.Should().BeFalse();
-        }
+        using var pooledScope = NativeByteString.RentNullTerminatedAnsi(largeText, stackBuf);
+        pooledScope.IsNull.Should().BeFalse();
+        pooledScope.IsPooled.Should().BeTrue();
+        pooledScope.PayloadLength.Should().Be(64);
+        NativeByteString.ReadNullTerminatedAnsi(pooledScope.NullTerminatedBytes).Should().Be(largeText);
+        pooledScope.Dispose();
+        pooledScope.IsPooled.Should().BeFalse();
 #endif
     }
 
@@ -159,7 +157,7 @@ public sealed class NativeByteStringAnsiAndBStrTests
             return;
         }
 
-        using (var nullBstr = ScopedAnsiBStr.FromManaged(null))
+        using (var nullBstr = ScopedAnsiBStr.FromManaged(value: null))
         {
             nullBstr.IsNull.Should().BeTrue();
             nullBstr.Pointer.Should().Be(IntPtr.Zero);
@@ -179,7 +177,7 @@ public sealed class NativeByteStringAnsiAndBStrTests
         using (var smallBstr = ScopedAnsiBStr.FromManaged(text))
         {
             smallBstr.IsNull.Should().BeFalse();
-            smallBstr.ByteLength.Should().BeGreaterThan(0);
+            smallBstr.ByteLength.Should().BePositive();
             smallBstr.ToManagedString().Should().Be(text);
             Marshal.PtrToStringAnsi(smallBstr.Pointer, smallBstr.ByteLength).Should().Be(text);
         }
@@ -195,12 +193,10 @@ public sealed class NativeByteStringAnsiAndBStrTests
         }
 
         detached.Should().NotBe(IntPtr.Zero);
-        using (var reattached = ScopedAnsiBStr.Attach(detached))
-        {
-            reattached.ToManagedString().Should().Be(large);
-            reattached.Dispose();
-            reattached.IsNull.Should().BeTrue();
-        }
+        using var reattached = ScopedAnsiBStr.Attach(detached);
+        reattached.ToManagedString().Should().Be(large);
+        reattached.Dispose();
+        reattached.IsNull.Should().BeTrue();
     }
 
     [Fact]
@@ -234,12 +230,12 @@ public sealed class NativeByteStringAnsiAndBStrTests
         using var kernel32 = new UnmanagedLibrary("kernel32.dll");
         var api = new GeneratedKernel32StringApi(kernel32);
 
-        api.StrLenWide(null).Should().Be(0);
+        api.StrLenWide(text: null).Should().Be(0);
         api.StrLenWide(string.Empty).Should().Be(0);
         api.StrLenWide("Hello, 世界!").Should().Be(10);
         api.GetModuleHandleWide("kernel32.dll").Should().NotBe(IntPtr.Zero);
 
-        api.StrLenAnsi(null).Should().Be(0);
+        api.StrLenAnsi(text: null).Should().Be(0);
         api.StrLenAnsi(string.Empty).Should().Be(0);
         api.StrLenAnsi("Hello, ANSI!").Should().Be(12);
         api.GetModuleHandleAnsi("kernel32.dll").Should().NotBe(IntPtr.Zero);

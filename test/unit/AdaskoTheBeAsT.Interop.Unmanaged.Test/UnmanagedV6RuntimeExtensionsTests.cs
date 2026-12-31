@@ -75,7 +75,7 @@ public sealed class UnmanagedV6RuntimeExtensionsTests : IDisposable
             ^ probe.Generation;
         checksum.Should().Be(expectedChecksum);
 
-        api.Utf8StrLen(null).Should().Be(-1);
+        api.Utf8StrLen(text: null).Should().Be(-1);
         api.Utf8StrLen(string.Empty).Should().Be(0);
         api.Utf8StrLen("hello-native").Should().Be(12);
 
@@ -285,13 +285,10 @@ public sealed class UnmanagedV6RuntimeExtensionsTests : IDisposable
 
         var observedNull = false;
         NativeUtf8Input.InvokeWithNullTerminated(
-            null,
+            first: null,
             string.Empty,
             state: 0,
-            (p1, l1, p2, l2, _) =>
-            {
-                observedNull = p1 == 0 && l1 == 0 && p2 != 0 && l2 == 0 && *(byte*)p2 == 0;
-            });
+            (p1, l1, p2, l2, _) => observedNull = p1 == 0 && l1 == 0 && p2 != 0 && l2 == 0 && *(byte*)p2 == 0);
         observedNull.Should().BeTrue();
     }
 
@@ -313,7 +310,7 @@ public sealed class UnmanagedV6RuntimeExtensionsTests : IDisposable
         asciiResult.Should().Be(320);
 
         NativeByteString.InvokeWithNullTerminatedAscii(
-            null,
+            value: null,
             0,
             static (ptr, len, _) =>
             {
@@ -357,7 +354,7 @@ public sealed class UnmanagedV6RuntimeExtensionsTests : IDisposable
         utf16RoundTrip.Should().Be(unicode);
 
         NativeByteString.InvokeWithNullTerminatedUtf16(
-            null,
+            value: null,
             0,
             static (ptr, len, _) =>
             {
@@ -377,7 +374,7 @@ public sealed class UnmanagedV6RuntimeExtensionsTests : IDisposable
             return;
         }
 
-        using (var nullBstr = ScopedBStr.FromManaged(null))
+        using (var nullBstr = ScopedBStr.FromManaged(value: null))
         {
             nullBstr.IsNull.Should().BeTrue();
             nullBstr.Pointer.Should().Be((nint)0);
@@ -403,10 +400,8 @@ public sealed class UnmanagedV6RuntimeExtensionsTests : IDisposable
             detachable.Pointer.Should().Be((nint)0);
         }
 
-        using (var reattached = ScopedBStr.Attach(detached))
-        {
-            reattached.ToManagedString().Should().Be("transferred");
-        }
+        using var reattached = ScopedBStr.Attach(detached);
+        reattached.ToManagedString().Should().Be("transferred");
     }
 
     private string GetPermanentNativeFixturePath(string name)

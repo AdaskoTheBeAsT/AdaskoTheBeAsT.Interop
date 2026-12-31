@@ -1,6 +1,6 @@
 using System;
 using System.Diagnostics;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -12,7 +12,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// Use these helpers to keep the COM or Windows message pump responsive while work is in progress.
 /// </summary>
 /// <param name="intervalMs">The minimum interval, in milliseconds, between automatic message-pump checks in <see cref="Occasionally"/>.</param>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public sealed class StaYield(int intervalMs = 15)
@@ -79,7 +79,7 @@ public sealed class StaYield(int intervalMs = 15)
     {
         ValidatePollingInterval(checkEveryMs);
         TimeoutValidation.Validate(timeout, nameof(timeout));
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(condition);
 #else
         if (condition == null)

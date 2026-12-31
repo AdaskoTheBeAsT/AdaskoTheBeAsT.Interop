@@ -114,7 +114,7 @@ public sealed class ZeroAllocValueTaskTest
         await using var worker = new ExecutionWorker<IntegrationSession>(factory);
 
         using var cts = new CancellationTokenSource();
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         await cts.CancelAsync();
 #else
         cts.Cancel();

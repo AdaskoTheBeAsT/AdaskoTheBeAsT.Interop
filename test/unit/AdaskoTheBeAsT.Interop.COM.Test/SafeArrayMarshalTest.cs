@@ -117,7 +117,7 @@ public class SafeArrayMarshalTest
         oneBased.GetUpperBound(0).Should().Be(3);
         SafeArrayMarshal.NormalizeVariantArray<float>(oneBased).Should().Equal(10.5f, 20.5f, 30.5f);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ReadOnlySpan<int> spanItems = [7, 8, 9];
         var spanOneBased = SafeArrayMarshal.CreateOneBasedArray(spanItems);
         spanOneBased.GetLowerBound(0).Should().Be(1);

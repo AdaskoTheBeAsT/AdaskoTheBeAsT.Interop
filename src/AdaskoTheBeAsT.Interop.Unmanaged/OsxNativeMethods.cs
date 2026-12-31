@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 #pragma warning disable SA1310
 #pragma warning disable IDE1006
 #pragma warning disable SYSLIB1054
-#pragma warning disable MA0182 // referenced via NativeLoader's #if !NET8_0_OR_GREATER branch; roslyn cannot see the cross-TFM usage
+#pragma warning disable MA0182 // referenced via NativeLoader's #if !NET10_0_OR_GREATER branch; roslyn cannot see the cross-TFM usage
 
 /// <summary>
 /// P/Invoke signatures for the POSIX dynamic loader on macOS.

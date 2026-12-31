@@ -1220,7 +1220,7 @@ internal static class ComManifestParser
         internal void AddTypeLib(ManifestTypeLibEntry entry)
         {
             var key = entry.TlbId.ToString("N") + ":" + entry.Version;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             if (_typeLibsByKey.TryAdd(key, entry))
             {
                 _typeLibs.Add(entry);

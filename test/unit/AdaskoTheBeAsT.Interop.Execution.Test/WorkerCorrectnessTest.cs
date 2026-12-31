@@ -17,7 +17,7 @@ public sealed class WorkerCorrectnessTest
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
 
     private static CancellationToken TestToken =>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         TestContext.Current.CancellationToken;
 #else
         CancellationToken.None;

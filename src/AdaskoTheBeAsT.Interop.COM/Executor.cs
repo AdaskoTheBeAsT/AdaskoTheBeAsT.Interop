@@ -5,7 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -28,7 +28,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// before that outer scope or delegate completes.
 /// </para>
 /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class Executor

@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Threading.Tasks.Sources;
 #endif
 using AwesomeAssertions;
@@ -152,7 +152,7 @@ public class TaskExtensionValueTaskAndCooperativeTest
             cts.Token);
 
         await started.Task.TimeoutAfterAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         await cts.CancelAsync();
 #else
         cts.Cancel();
@@ -196,7 +196,7 @@ public class TaskExtensionValueTaskAndCooperativeTest
         }
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [Fact]
     public async Task ValueTask_CompletedFastPath_AllocatesZeroBytes_AndConsumesSourceOnceAsync()
     {
@@ -347,7 +347,7 @@ public class TaskExtensionValueTaskAndCooperativeTest
         await Task.Yield();
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private sealed class SingleUseValueTaskSource<T> : IValueTaskSource<T>
     {
 #pragma warning disable S3459 // Mutable struct mutated via ref-this methods.

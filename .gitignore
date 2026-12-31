@@ -445,3 +445,18 @@ coverage-intermediate/
 !/native/NativeCOM/x86/Debug/
 !/native/NativeCOM/x86/Debug/**
 
+/docs/Codex/docs/analyzers.md
+/docs/Codex/docs/architecture.md
+/docs/Codex/docs/benchmarking.md
+/docs/Codex/docs/callback-lifecycle.md
+/docs/Codex/docs/implementation-roadmap.md
+/docs/Codex/docs/kafka-wrapper.md
+/docs/Codex/docs/native-memory.md
+/docs/Codex/docs/repository-consolidation.md
+/docs/Codex/docs/source-generators.md
+/docs/Codex/docs/yarax-extraction.md
+/docs/Codex/AGENTS.md
+/docs/migration-baseline.md
+/docs/plan_2026-12-29.md
+/docs/plan_2026-12-30.md
+/docs/benchmark_2026-12-30.md

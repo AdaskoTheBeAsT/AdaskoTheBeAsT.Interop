@@ -18,6 +18,7 @@ $expectedIds = @(
     'AdaskoTheBeAsT.Interop.Execution.AspNetCore',
     'AdaskoTheBeAsT.Interop.Threading',
     'AdaskoTheBeAsT.Interop.Unmanaged',
+    'AdaskoTheBeAsT.Interop.Unmanaged.Generators',
     'AdaskoTheBeAsT.Interop.COM'
 )
 
@@ -111,4 +112,4 @@ finally {
     }
 }
 
-Write-Host "Release allowlist rehearsal passed: $($validCases.Count) valid v* tag case(s) matched exact 7-package allowlist; $($invalidCases.Count) unknown/legacy tag case(s) produced 0 publishable outputs; unexpected package directory rejected."
+Write-Host "Release allowlist rehearsal passed: $($validCases.Count) valid v* tag case(s) matched exact 8-package allowlist; $($invalidCases.Count) unknown/legacy tag case(s) produced 0 publishable outputs; unexpected package directory rejected."

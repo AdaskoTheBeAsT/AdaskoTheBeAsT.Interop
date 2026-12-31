@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Threading;
 
 namespace AdaskoTheBeAsT.Interop.Unmanaged;
@@ -10,39 +9,18 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 /// </summary>
 public sealed class NativeExecutionScope : IDisposable
 {
-    private readonly int _ownerThreadId;
-    private readonly bool _isWindows;
-    private readonly bool _isX86;
-    private readonly uint _savedPrimaryFpControl;
-    private readonly uint _savedSecondaryFpControl;
-    private readonly bool _hasSavedThreadErrorMode;
-    private readonly uint _savedThreadErrorMode;
+    private readonly NativeExecutionState _state;
     private int _disposed;
 
-    internal NativeExecutionScope(
-        int ownerThreadId,
-        bool isWindows,
-        bool isX86,
-        uint savedPrimaryFpControl,
-        uint savedSecondaryFpControl,
-        bool hasSavedThreadErrorMode,
-        uint savedThreadErrorMode)
+    internal NativeExecutionScope(NativeExecutionState state)
     {
-        _ownerThreadId = ownerThreadId;
-        _isWindows = isWindows;
-        _isX86 = isX86;
-        _savedPrimaryFpControl = savedPrimaryFpControl;
-        _savedSecondaryFpControl = savedSecondaryFpControl;
-        _hasSavedThreadErrorMode = hasSavedThreadErrorMode;
-        _savedThreadErrorMode = savedThreadErrorMode;
+        _state = state;
     }
 
     /// <summary>
     /// Gets the managed thread ID of the thread that entered this execution scope.
     /// </summary>
-#pragma warning disable RCS1085 // Use auto-implemented property
-    public int OwnerThreadId => _ownerThreadId;
-#pragma warning restore RCS1085 // Use auto-implemented property
+    public int OwnerThreadId => _state.OwnerThreadId;
 
     /// <summary>
     /// Clears pending floating-point status flags and restores the caller's captured floating-point control state
@@ -52,7 +30,7 @@ public sealed class NativeExecutionScope : IDisposable
     /// <exception cref="ObjectDisposedException">Thrown when this scope has already been disposed.</exception>
     public void RestoreFloatingPointState()
     {
-        EnsureOwningThread();
+        _state.EnsureOwningThread(nameof(NativeExecutionScope));
 #if NET10_0_OR_GREATER
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, instance: this);
 #endif
@@ -62,7 +40,7 @@ public sealed class NativeExecutionScope : IDisposable
             throw new ObjectDisposedException(nameof(NativeExecutionScope));
         }
 #endif
-        RestoreFloatingPointCore();
+        _state.RestoreFloatingPoint();
     }
 
     /// <summary>
@@ -74,59 +52,12 @@ public sealed class NativeExecutionScope : IDisposable
     /// </exception>
     public void Dispose()
     {
-        EnsureOwningThread();
+        _state.EnsureOwningThread(nameof(NativeExecutionScope));
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        RestoreFloatingPointCore();
-        if (_isWindows && _hasSavedThreadErrorMode)
-        {
-            _ = WindowsExecutionNativeMethods.SetThreadErrorMode(_savedThreadErrorMode, out _);
-        }
-    }
-
-    private void EnsureOwningThread()
-    {
-        var currentThreadId = Environment.CurrentManagedThreadId;
-        if (currentThreadId != _ownerThreadId)
-        {
-            throw new InvalidOperationException(
-                $"NativeExecutionScope is thread-affine to managed thread {_ownerThreadId.ToString(CultureInfo.InvariantCulture)} and cannot be used or disposed from thread {currentThreadId.ToString(CultureInfo.InvariantCulture)}.");
-        }
-    }
-
-    private void RestoreFloatingPointCore()
-    {
-        if (!_isWindows)
-        {
-            return;
-        }
-
-        // Always clear pending x87/SSE sticky exception flags BEFORE restoring control masks so
-        // previously raised status bits cannot trigger a hardware trap when masks are applied.
-        _ = WindowsExecutionNativeMethods.ClearFloatingPointStatus();
-        if (_isX86)
-        {
-            WindowsExecutionNativeMethods.WriteX86ControlWords(
-                _savedPrimaryFpControl,
-                WindowsExecutionNativeMethods.X87ControlPreserveMask,
-                _savedSecondaryFpControl,
-                WindowsExecutionNativeMethods.Sse2ControlPreserveMask);
-            return;
-        }
-
-        if (WindowsExecutionNativeMethods.ControlFpSafe(
-                out _,
-                _savedPrimaryFpControl,
-                WindowsExecutionNativeMethods.Sse2ControlPreserveMask)
-            != 0)
-        {
-            _ = WindowsExecutionNativeMethods.ControlFpSafe(
-                out _,
-                _savedPrimaryFpControl,
-                WindowsExecutionNativeMethods.BasicControlPreserveMask);
-        }
+        _state.RestoreAll();
     }
 }

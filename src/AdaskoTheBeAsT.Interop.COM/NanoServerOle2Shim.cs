@@ -299,6 +299,28 @@ internal static class NanoServerOle2Shim
         }
     }
 
+    internal static void ValidateTargetModuleNotProtected(
+        IntPtr moduleHandle,
+        string operationDescription = "patch CoUninitialize/OleUninitialize imports in")
+    {
+        var modulePath = NativeMethods.TryGetModuleFilePath(moduleHandle);
+        if (modulePath is null || string.IsNullOrWhiteSpace(modulePath))
+        {
+            return;
+        }
+
+        var fileName = Path.GetFileName(modulePath);
+        if (ProtectedModuleFileNames.Contains(fileName) || IsUnderWindowsSystemDirectory(modulePath))
+        {
+            throw new InvalidOperationException(
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Refusing to {0} protected system or CLR module '{1}'.",
+                    operationDescription,
+                    modulePath));
+        }
+    }
+
     internal static Ole2ProviderKind QueryAvailableNativeProvider()
     {
         var osShimHandle = NanoServerStaShim.OsStaShimModuleHandle;
@@ -585,25 +607,6 @@ internal static class NanoServerOle2Shim
         {
             AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
             _processExitHooked = true;
-        }
-    }
-
-    private static void ValidateTargetModuleNotProtected(IntPtr moduleHandle)
-    {
-        var modulePath = NativeMethods.TryGetModuleFilePath(moduleHandle);
-        if (modulePath is null || string.IsNullOrWhiteSpace(modulePath))
-        {
-            return;
-        }
-
-        var fileName = Path.GetFileName(modulePath);
-        if (ProtectedModuleFileNames.Contains(fileName) || IsUnderWindowsSystemDirectory(modulePath))
-        {
-            throw new InvalidOperationException(
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Refusing to patch CoUninitialize/OleUninitialize imports in protected system or CLR module '{0}'.",
-                    modulePath));
         }
     }
 

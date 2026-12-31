@@ -6,6 +6,8 @@ internal sealed class PeHeaderInfo
 
     public required bool IsPe32Plus { get; init; }
 
+    public required ulong ImageBase { get; init; }
+
     public required uint SizeOfImage { get; init; }
 
     public required uint SizeOfHeaders { get; init; }

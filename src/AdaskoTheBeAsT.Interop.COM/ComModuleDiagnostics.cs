@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -15,7 +15,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// a COM object's interface vtable, guarding multi-worker hosts against accidental fallback to globally
 /// registered COM servers.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class ComModuleDiagnostics

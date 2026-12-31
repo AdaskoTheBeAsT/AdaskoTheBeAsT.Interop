@@ -87,9 +87,21 @@ public sealed class IsolatedModuleSpecification
     public bool ClearAuthenticodeAndRecalculateChecksum { get; init; } = true;
 
     /// <summary>
+    /// Gets optional per-module PE validation options used when loading and validating the source image.
+    /// Defaults to <see cref="PeImageValidationOptions.ForCurrentProcessArchitecture"/> when <see langword="null"/>.
+    /// </summary>
+    public PeImageValidationOptions? ValidationOptions { get; init; }
+
+    /// <summary>
     /// Gets optional whole <c>IMAGE_IMPORT_DESCRIPTOR</c> module entries to compact out of this module's ordinary import table.
     /// </summary>
     public IReadOnlyList<PeImportModuleRemoval> ImportModuleRemovals { get; init; } = [];
+
+    /// <summary>
+    /// Gets optional verified ordinary <c>IMAGE_IMPORT_DESCRIPTOR</c> module-name rewrites to apply to this module's private copy
+    /// (for example, redirecting <c>olepro32.dll</c> to <c>oleaut32.dll</c>).
+    /// </summary>
+    public IReadOnlyList<PeImportModuleRewrite> ImportModuleRewrites { get; init; } = [];
 
     /// <summary>
     /// Gets optional verified <c>IMAGE_IMPORT_BY_NAME</c> symbol rewrites to apply to this module's private copy.

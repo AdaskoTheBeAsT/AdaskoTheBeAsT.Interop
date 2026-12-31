@@ -2,7 +2,9 @@ param([Parameter(Mandatory)][string] $Directory)
 $ErrorActionPreference = 'Stop'
 $tfms = @('net11.0', 'net10.0', 'net481', 'net48', 'net472')
 $name = 'AdaskoTheBeAsT.Interop.Unmanaged'
-$packages = @(Get-ChildItem -LiteralPath $Directory -Filter "$name.*.nupkg")
+$packages = @(Get-ChildItem -LiteralPath $Directory -Filter "$name.*.nupkg" | Where-Object {
+    $_.Name -match '^AdaskoTheBeAsT\.Interop\.Unmanaged\.\d'
+})
 if ($packages.Count -ne 1) { throw "Expected one runtime package, found $($packages.Count)." }
 $zip = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
 try {
@@ -54,4 +56,29 @@ try {
     }
 }
 finally { $symbols.Dispose() }
+$genName = 'AdaskoTheBeAsT.Interop.Unmanaged.Generators'
+$genPackages = @(Get-ChildItem -LiteralPath $Directory -Filter "$genName.*.nupkg" | Where-Object {
+    $_.Name -match '^AdaskoTheBeAsT\.Interop\.Unmanaged\.Generators\.\d'
+})
+if ($genPackages.Count -gt 1) { throw "Expected at most one generator package, found $($genPackages.Count)." }
+if ($genPackages.Count -eq 1) {
+    $genZip = [IO.Compression.ZipFile]::OpenRead($genPackages[0].FullName)
+    try {
+        $genPaths = @($genZip.Entries.FullName)
+        if ($genPaths -cnotcontains "analyzers/dotnet/cs/$genName.dll") { throw "Missing analyzers/dotnet/cs/$genName.dll in generator package." }
+        if (@($genPaths | Where-Object { $_ -match '^lib/[^/]+/[^/]+\.dll$' }).Count -ne 0) { throw 'Generator package must not ship runtime lib/ DLLs.' }
+        if (@($genPaths | Where-Object { $_ -match 'Microsoft\.CodeAnalysis.*\.dll$' }).Count -ne 0) { throw 'Generator package must not bundle Roslyn assemblies.' }
+        foreach ($file in @('LICENSE', 'README.md')) {
+            if ($genPaths -cnotcontains $file) { throw "Missing $file in generator package." }
+        }
+        $genReader = [IO.StreamReader]::new($genZip.GetEntry("$genName.nuspec").Open())
+        try { [xml]$genNuspec = $genReader.ReadToEnd() } finally { $genReader.Dispose() }
+        if ($genNuspec.SelectNodes("//*[local-name()='dependency']").Count -ne 0) { throw 'Unexpected generator package dependencies.' }
+        $devDep = $genNuspec.SelectSingleNode("//*[local-name()='developmentDependency']")
+        if ($null -eq $devDep -or $devDep.InnerText.Trim() -cne 'true') { throw 'Generator package missing developmentDependency=true.' }
+        if (!$genNuspec.package.metadata.repository.commit) { throw 'Generator package lacks a Source Link repository commit.' }
+        Write-Host "$genName : analyzer layout, developmentDependency, zero runtime/Roslyn dependencies, and Source Link commit verified."
+    }
+    finally { $genZip.Dispose() }
+}
 Write-Host 'Package contents and dependency groups verified. Remote source checksums require a published commit.'

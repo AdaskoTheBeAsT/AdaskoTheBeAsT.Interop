@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -16,7 +16,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// Timeouts stop waiting, not native execution. Dispose can wait indefinitely for noncooperative work.
 /// Pumping permits reentrant callbacks. Never pass async delegates or share StaYield across threads.
 /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public sealed class SingleThreadedApartmentTaskScheduler : ICooperativeStaTaskScheduler
@@ -297,7 +297,7 @@ public sealed class SingleThreadedApartmentTaskScheduler : ICooperativeStaTaskSc
 
     private static void ValidateWork(Delegate work, string parameterName)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning disable S3236 // Preserve the public parameter name through this shared guard.
         ArgumentNullException.ThrowIfNull(work, parameterName);
 #pragma warning restore S3236

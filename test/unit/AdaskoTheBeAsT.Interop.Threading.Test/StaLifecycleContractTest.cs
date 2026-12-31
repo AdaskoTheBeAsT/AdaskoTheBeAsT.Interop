@@ -1,6 +1,6 @@
 using System;
 using System.ComponentModel;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -12,7 +12,7 @@ namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 // These tests intentionally keep bounded work alive across awaits and join after releasing it.
 #pragma warning disable VSTHRD003, AsyncFixer04, IDISP016, IDISP017
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class StaLifecycleContractTest
@@ -34,7 +34,7 @@ public class StaLifecycleContractTest
             },
             caller.Token);
         var effective = await started.Task.TimeoutAfterAsync(Budget, CancellationToken.None);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         await caller.CancelAsync();
 #else
         caller.Cancel();
@@ -152,7 +152,7 @@ public class StaLifecycleContractTest
             var rejected = scheduler.RunAsync(() => 2, CancellationToken.None);
             rejected.IsFaulted.Should().BeTrue();
             _ = rejected.Exception;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             await cancel.CancelAsync();
 #else
             cancel.Cancel();

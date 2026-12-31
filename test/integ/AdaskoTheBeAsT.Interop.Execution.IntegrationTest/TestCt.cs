@@ -7,12 +7,12 @@ namespace AdaskoTheBeAsT.Interop.Execution.IntegrationTest;
 /// (net462..net481) it falls back to <see cref="CancellationToken.None"/> because xUnit v2
 /// has no equivalent ambient token. Centralising this preprocessor fork keeps the ~44
 /// MA0040 call sites in this project readable and avoids duplicating the
-/// <c>#if NET8_0_OR_GREATER</c> guard at every invocation.
+/// <c>#if NET10_0_OR_GREATER</c> guard at every invocation.
 /// </summary>
 internal static class TestCt
 {
     public static CancellationToken Current =>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         Xunit.TestContext.Current.CancellationToken;
 #else
         CancellationToken.None;

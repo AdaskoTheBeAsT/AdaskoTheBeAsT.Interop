@@ -32,9 +32,9 @@ See the [migration guide](MIGRATION.md) for upgrade steps.
 ### Changed
 
 - Upgrade SDK to `11.0.100`, C# `LangVersion` to `14.0`, `System.Threading.AccessControl` ranges (`[11.0.0,12.0.0)` for `net11.0` and `.NET Framework`, `[10.0.15,11.0.0)` for `net10.0`), build analyzers, and `xunit.v3` (`4.0.3`) test packages.
-- Expand [COM and Execution integration guidance](docs/using-with-adaskothebeast-interop-com.md) with Nano Server `BeforeThreadStart` wiring, `CreateThreadScope` COM activation scopes, cross-process `MutexHelper.RunInMutex` + `SingleThreadedApartmentTask.Run` composition, `ExecutionWorkerPool<TSession>` session guards (`ThreadAffinity` + `StaApartment.EnterScope` + `ThreadCultureScope`), culture/`SetThreadLocale`/`MaxStackSize` configuration, and explicit non-preemption timeout/cancellation contracts.
+- Expand [COM and Execution integration guidance](using-with-adaskothebeast-interop-com.md) with Nano Server `BeforeThreadStart` wiring, `CreateThreadScope` COM activation scopes, cross-process `MutexHelper.RunInMutex` + `SingleThreadedApartmentTask.Run` composition, `ExecutionWorkerPool<TSession>` session guards (`ThreadAffinity` + `StaApartment.EnterScope` + `ThreadCultureScope`), culture/`SetThreadLocale`/`MaxStackSize` configuration, and explicit non-preemption timeout/cancellation contracts.
 
-See [ADR 0004](docs/adr/0004-net11-target-baseline-and-major-version-5.md), [ADR 0005](docs/adr/0005-native-sta-verification-and-thread-scope-lifecycle.md), [ADR 0006](docs/adr/0006-post-work-message-pumping-and-com-library-cleanup.md), [ADR 0007](docs/adr/0007-windows-x86-floating-point-hygiene.md), [ADR 0008](docs/adr/0008-synchronous-sta-execution-and-apartment-scopes.md), [ADR 0009](docs/adr/0009-sta-thread-culture-and-windows-locale-hygiene.md), and [ADR 0010](docs/adr/0010-valuetask-and-cooperative-deadline-timeouts.md) for the rationale.
+See [ADR 0004](adr/0004-net11-target-baseline-and-major-version-5.md), [ADR 0005](adr/0005-native-sta-verification-and-thread-scope-lifecycle.md), [ADR 0006](adr/0006-post-work-message-pumping-and-com-library-cleanup.md), [ADR 0007](adr/0007-windows-x86-floating-point-hygiene.md), [ADR 0008](adr/0008-synchronous-sta-execution-and-apartment-scopes.md), [ADR 0009](adr/0009-sta-thread-culture-and-windows-locale-hygiene.md), and [ADR 0010](adr/0010-valuetask-and-cooperative-deadline-timeouts.md) for the rationale.
 
 ## [4.0.1] - 2026-10-24
 
@@ -46,7 +46,7 @@ See [ADR 0004](docs/adr/0004-net11-target-baseline-and-major-version-5.md), [ADR
 - Disable `SA1121` in `AdaskoTheBeAsT.ruleset` to preserve explicit `IntPtr`/`UIntPtr` types in Win32 interop declarations, and apply targeted `#pragma warning disable` for `VSTHRD002`/`VSTHRD003` on task completion properties and post-`WhenAny` result extraction.
 - Simplify `.NET Framework` condition in `test/Directory.Build.props` and remove redundant runtime OS checks from Windows-only test fixtures.
 
-See [ADR 0003](docs/adr/0003-analyzer-baseline-and-lockfile-removal.md) for the rationale.
+See [ADR 0003](adr/0003-analyzer-baseline-and-lockfile-removal.md) for the rationale.
 
 ## [4.0.0]
 
@@ -82,7 +82,7 @@ See [ADR 0003](docs/adr/0003-analyzer-baseline-and-lockfile-removal.md) for the 
 
 ### Validation status
 
-Version 4.0.0 targets six frameworks. Earlier nine-target validation results do **not** validate this configuration. The validation harness uses the six supported targets on x64 and `net472` on x86 with the selected Microsoft.Testing.Platform runner. The current build configuration no longer enables the earlier 3.1.0 package/API comparison. See [validation notes](docs/validation.md) for recorded results and outstanding checks.
+Version 4.0.0 targets six frameworks. Earlier nine-target validation results do **not** validate this configuration. The validation harness uses the six supported targets on x64 and `net472` on x86 with the selected Microsoft.Testing.Platform runner. The current build configuration no longer enables the earlier 3.1.0 package/API comparison. See [validation notes](validation.md) for recorded results and outstanding checks.
 
 ## [3.1.0] - 2026-04-20
 
@@ -129,7 +129,7 @@ Version 4.0.0 targets six frameworks. Earlier nine-target validation results do 
 - Replace reflection-based scheduler dispatch with typed work items, preserving original delegate exceptions.
 - Return the queued work item's task directly and honor cancellation before execution instead of canceling only a projection continuation.
 
-See [ADR 0001](docs/adr/0001-hardening-timeouts-and-sta-scheduler.md) for the rationale.
+See [ADR 0001](adr/0001-hardening-timeouts-and-sta-scheduler.md) for the rationale.
 
 ## [1.0.0] - 2025-11-23
 

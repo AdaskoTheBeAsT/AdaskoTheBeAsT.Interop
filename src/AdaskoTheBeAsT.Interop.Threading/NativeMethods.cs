@@ -1,16 +1,16 @@
 using System;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.CompilerServices;
 #endif
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
 namespace AdaskoTheBeAsT.Interop.Threading;
 
 #pragma warning disable S101
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 internal static partial class NativeMethods
 #else
@@ -88,7 +88,7 @@ internal static class NativeMethods
         _ = Control87Sse2(McwEm, McwEm, out _, out _);
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [LibraryImport("ole32.dll")]
     public static partial int OleInitialize(IntPtr pvReserved);
 

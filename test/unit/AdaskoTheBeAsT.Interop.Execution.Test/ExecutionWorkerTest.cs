@@ -892,7 +892,7 @@ public sealed class ExecutionWorkerTest
 #pragma warning disable CA2012
         Action call = () => _ = worker.ExecuteValueAsync(
             (Action<TestSession, CancellationToken>)null!,
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             cancellationToken: TestContext.Current.CancellationToken);
 #else
             cancellationToken: CancellationToken.None);
@@ -912,7 +912,7 @@ public sealed class ExecutionWorkerTest
 #pragma warning disable CA2012
         Action call = () => _ = worker.ExecuteValueAsync<int>(
             (Func<TestSession, CancellationToken, int>)null!,
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             cancellationToken: TestContext.Current.CancellationToken);
 #else
             cancellationToken: CancellationToken.None);
@@ -1006,7 +1006,7 @@ public sealed class ExecutionWorkerTest
 
         Action call = () => _ = worker.ExecuteValueAsync(
             static (_, _) => { },
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             cancellationToken: TestContext.Current.CancellationToken);
 #else
             cancellationToken: CancellationToken.None);
@@ -1095,7 +1095,7 @@ public sealed class ExecutionWorkerTest
                 new ExecutionWorkerOptions(diagnostics: diagnostics));
             try
             {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
                 var testCt = TestContext.Current.CancellationToken;
 #else
                 var testCt = CancellationToken.None;
@@ -1107,7 +1107,7 @@ public sealed class ExecutionWorkerTest
                     static (_, _) => throw new InvalidOperationException("boom"),
                     cancellationToken: testCt);
                 await failing.Should().ThrowAsync<InvalidOperationException>();
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 #pragma warning restore xUnit1051
 #endif
 
@@ -1165,7 +1165,7 @@ public sealed class ExecutionWorkerTest
 
     private static Task CancelAsync(CancellationTokenSource cancellationTokenSource)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return cancellationTokenSource.CancelAsync();
 #else
         cancellationTokenSource.Cancel();

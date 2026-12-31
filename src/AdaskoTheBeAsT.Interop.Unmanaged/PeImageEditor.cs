@@ -20,9 +20,9 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 /// any byte, and refuses to overwrite its original source file on disk.
 /// </para>
 /// <para>
-/// Renaming an ordinary import descriptor (<see cref="RewriteImportModuleName"/>) affects only
+/// Renaming an ordinary import descriptor (<see cref="RewriteImportModuleName(string, string)"/>) affects only
 /// <c>IMAGE_IMPORT_DESCRIPTOR.Name</c>; it does not implicitly rewrite delay-load import descriptors
-/// (<see cref="RewriteDelayImportModuleName"/>) or dynamic <c>LoadLibrary</c> string literals
+/// (<see cref="RewriteDelayImportModuleName(string, string)"/>) or dynamic <c>LoadLibrary</c> string literals
 /// (<see cref="ReplaceVerifiedBytesAtRva(uint, byte[], byte[])"/>).
 /// </para>
 /// </remarks>
@@ -72,6 +72,11 @@ public sealed class PeImageEditor
     /// Gets a value indicating whether the image uses the 64-bit <c>PE32+</c> optional header format.
     /// </summary>
     public bool IsPe32Plus => _headers.IsPe32Plus;
+
+    /// <summary>
+    /// Gets the preferred <c>ImageBase</c> recorded in the PE optional header.
+    /// </summary>
+    public ulong ImageBase => _headers.ImageBase;
 
     /// <summary>
     /// Gets the <c>SizeOfImage</c> value recorded in the PE optional header.
@@ -274,6 +279,25 @@ public sealed class PeImageEditor
     }
 
     /// <summary>
+    /// Returns all ordinary imported symbols and ordinals across every <c>IMAGE_IMPORT_DESCRIPTOR</c> in descriptor and thunk order.
+    /// </summary>
+    /// <returns>An immutable snapshot of ordinary imported symbols.</returns>
+    public IReadOnlyList<PeImportedSymbol> GetImportedSymbols()
+    {
+        return CollectImportedSymbols(ParseOrdinaryImportDescriptors(), isDelayImport: false);
+    }
+
+    /// <summary>
+    /// Returns all delay-load imported symbols and ordinals across every <c>IMAGE_DELAYLOAD_DESCRIPTOR</c>
+    /// (supporting both v2 RVA-based and PE32 v1 VA-based descriptors) in descriptor and thunk order.
+    /// </summary>
+    /// <returns>An immutable snapshot of delay-load imported symbols.</returns>
+    public IReadOnlyList<PeImportedSymbol> GetDelayImportedSymbols()
+    {
+        return CollectImportedSymbols(ParseDelayImportDescriptors(), isDelayImport: true);
+    }
+
+    /// <summary>
     /// Rewrites the internal module name recorded in <c>IMAGE_EXPORT_DIRECTORY.Name</c> (<c>DataDirectory[0]</c>) in place
     /// with a same-or-shorter ASCII module name.
     /// </summary>
@@ -326,7 +350,41 @@ public sealed class PeImageEditor
     {
         ValidateModuleRewriteArguments(originalModuleName, replacementModuleName);
         var descriptors = ParseOrdinaryImportDescriptors();
-        RewriteDescriptorModuleNameCore(descriptors, originalModuleName, replacementModuleName, "import");
+        RewriteDescriptorModuleNameCore(
+            descriptors,
+            originalModuleName,
+            replacementModuleName,
+            "import",
+            allowDuplicateDescriptors: false,
+            allowExistingTargetModule: false);
+        return this;
+    }
+
+    /// <summary>
+    /// Rewrites ordinary <c>IMAGE_IMPORT_DESCRIPTOR.Name</c> entries described by <paramref name="rewrite"/> in place.
+    /// </summary>
+    /// <param name="rewrite">Verified import module rewrite specification.</param>
+    /// <returns>This <see cref="PeImageEditor"/> instance for fluent chaining.</returns>
+    public PeImageEditor RewriteImportModuleName(PeImportModuleRewrite rewrite)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(rewrite);
+#endif
+#if NET472_OR_GREATER
+        if (rewrite is null)
+        {
+            throw new ArgumentNullException(nameof(rewrite));
+        }
+#endif
+
+        var descriptors = ParseOrdinaryImportDescriptors();
+        RewriteDescriptorModuleNameCore(
+            descriptors,
+            rewrite.OriginalModuleName,
+            rewrite.ReplacementModuleName,
+            "import",
+            rewrite.AllowDuplicateModuleDescriptors,
+            rewrite.AllowExistingTargetModule);
         return this;
     }
 
@@ -391,7 +449,41 @@ public sealed class PeImageEditor
     {
         ValidateModuleRewriteArguments(originalModuleName, replacementModuleName);
         var descriptors = ParseDelayImportDescriptors();
-        RewriteDescriptorModuleNameCore(descriptors, originalModuleName, replacementModuleName, "delay-import");
+        RewriteDescriptorModuleNameCore(
+            descriptors,
+            originalModuleName,
+            replacementModuleName,
+            "delay-import",
+            allowDuplicateDescriptors: false,
+            allowExistingTargetModule: false);
+        return this;
+    }
+
+    /// <summary>
+    /// Explicitly rewrites delay-load <c>IMAGE_DELAYLOAD_DESCRIPTOR</c> module-name entries described by <paramref name="rewrite"/> in place.
+    /// </summary>
+    /// <param name="rewrite">Verified delay-import module rewrite specification.</param>
+    /// <returns>This <see cref="PeImageEditor"/> instance for fluent chaining.</returns>
+    public PeImageEditor RewriteDelayImportModuleName(PeImportModuleRewrite rewrite)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(rewrite);
+#endif
+#if NET472_OR_GREATER
+        if (rewrite is null)
+        {
+            throw new ArgumentNullException(nameof(rewrite));
+        }
+#endif
+
+        var descriptors = ParseDelayImportDescriptors();
+        RewriteDescriptorModuleNameCore(
+            descriptors,
+            rewrite.OriginalModuleName,
+            rewrite.ReplacementModuleName,
+            "delay-import",
+            rewrite.AllowDuplicateModuleDescriptors,
+            rewrite.AllowExistingTargetModule);
         return this;
     }
 
@@ -427,8 +519,8 @@ public sealed class PeImageEditor
         }
 #endif
 
-        var matchingModule = FindSingleDescriptorByModuleName(ParseOrdinaryImportDescriptors(), rewrite.ModuleName);
-        var thunks = CollectModuleNamedThunks(matchingModule);
+        var descriptors = ParseOrdinaryImportDescriptors();
+        var thunks = CollectNamedThunksForRewrite(descriptors, rewrite);
         ApplySymbolRewriteToThunks(rewrite, thunks);
         return this;
     }
@@ -472,7 +564,7 @@ public sealed class PeImageEditor
         return this;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     /// <summary>
     /// Verifies that the bytes at <paramref name="rva"/> match <paramref name="expectedOriginal"/> (or <paramref name="replacement"/> for idempotence)
     /// and writes <paramref name="replacement"/> in place.
@@ -834,7 +926,7 @@ public sealed class PeImageEditor
                 stream.Flush(flushToDisk: true);
             }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             File.Move(tempPath, fullDestination, overwrite: true);
 #else
             if (File.Exists(fullDestination))
@@ -1087,6 +1179,50 @@ public sealed class PeImageEditor
         }
     }
 
+    private static void PartitionThunkMatches(
+        List<NamedImportThunk> thunks,
+        string originalSymbolName,
+        string replacementSymbolName,
+        bool isSameSymbol,
+        out List<NamedImportThunk> originalMatches,
+        out List<NamedImportThunk> alreadyPatchedMatches)
+    {
+        originalMatches = [];
+        alreadyPatchedMatches = [];
+        foreach (var thunk in thunks)
+        {
+            if (string.Equals(thunk.SymbolName, originalSymbolName, StringComparison.Ordinal))
+            {
+                originalMatches.Add(thunk);
+            }
+            else if (!isSameSymbol
+                     && string.Equals(thunk.SymbolName, replacementSymbolName, StringComparison.Ordinal))
+            {
+                alreadyPatchedMatches.Add(thunk);
+            }
+        }
+    }
+
+    private List<NamedImportThunk> CollectNamedThunksForRewrite(
+        List<ImportModuleEntry> descriptors,
+        PeImportSymbolRewrite rewrite)
+    {
+        if (!rewrite.AllowDuplicateModuleDescriptors)
+        {
+            var matchingModule = FindSingleDescriptorByModuleName(descriptors, rewrite.ModuleName);
+            return CollectModuleNamedThunks(matchingModule);
+        }
+
+        var matchingModules = FindAllDescriptorsByModuleName(descriptors, rewrite.ModuleName);
+        var thunks = new List<NamedImportThunk>();
+        for (var i = 0; i < matchingModules.Count; i++)
+        {
+            thunks.AddRange(CollectModuleNamedThunks(matchingModules[i]));
+        }
+
+        return thunks;
+    }
+
     private void ApplySymbolRewriteToThunks(
         PeImportSymbolRewrite spec,
         List<NamedImportThunk> thunks)
@@ -1096,44 +1232,38 @@ public sealed class PeImageEditor
         var replacementBytes = EncodeZeroPaddedAscii(spec.ReplacementSymbolName, slotLength);
         var isSameSymbol = string.Equals(spec.OriginalSymbolName, spec.ReplacementSymbolName, StringComparison.Ordinal);
 
-        var originalMatches = new List<NamedImportThunk>();
-        var alreadyPatchedMatches = new List<NamedImportThunk>();
-        foreach (var thunk in thunks)
-        {
-            if (string.Equals(thunk.SymbolName, spec.OriginalSymbolName, StringComparison.Ordinal))
-            {
-                originalMatches.Add(thunk);
-            }
-            else if (!isSameSymbol
-                     && string.Equals(thunk.SymbolName, spec.ReplacementSymbolName, StringComparison.Ordinal))
-            {
-                alreadyPatchedMatches.Add(thunk);
-            }
-        }
+        PartitionThunkMatches(
+            thunks,
+            spec.OriginalSymbolName,
+            spec.ReplacementSymbolName,
+            isSameSymbol,
+            out var originalMatches,
+            out var alreadyPatchedMatches);
 
-        if (originalMatches.Count > 1)
+        if (originalMatches.Count > 1
+            && !spec.AllowDuplicateModuleDescriptors)
         {
             throw PeHeaderParser.CreateBadImage(
                 _imageLabel,
                 $"Ambiguous duplicate import symbol '{spec.OriginalSymbolName}' in module '{spec.ModuleName}'.");
         }
 
-        if (originalMatches.Count == 1)
+        if (originalMatches.Count >= 1)
         {
             if (!isSameSymbol
-                && alreadyPatchedMatches.Count > 0)
+                && alreadyPatchedMatches.Count > 0
+                && !spec.AllowDuplicateTargetSymbol)
             {
                 throw PeHeaderParser.CreateBadImage(
                     _imageLabel,
                     $"Ambiguous import symbol rewrite in '{spec.ModuleName}': target symbol '{spec.ReplacementSymbolName}' already exists alongside '{spec.OriginalSymbolName}'.");
             }
 
-            ApplyThunkSymbolRewrite(originalMatches[0], expectedBytes, replacementBytes, clearHint: !isSameSymbol);
+            VerifyAndApplySymbolRewriteMatches(spec, originalMatches, expectedBytes, replacementBytes, clearHint: !isSameSymbol);
             return;
         }
 
-        if (alreadyPatchedMatches.Count == 1
-            && VerifyAlreadyPatchedThunk(alreadyPatchedMatches[0], replacementBytes, requireZeroHint: !isSameSymbol))
+        if (IsAlreadyPatchedSymbolRewrite(spec, alreadyPatchedMatches, replacementBytes, requireZeroHint: !isSameSymbol))
         {
             return;
         }
@@ -1141,6 +1271,83 @@ public sealed class PeImageEditor
         throw PeHeaderParser.CreateBadImage(
             _imageLabel,
             $"Import symbol '{spec.OriginalSymbolName}' was not found in module '{spec.ModuleName}'.");
+    }
+
+    private void VerifyAndApplySymbolRewriteMatches(
+        PeImportSymbolRewrite spec,
+        List<NamedImportThunk> originalMatches,
+        byte[] expectedBytes,
+        byte[] replacementBytes,
+        bool clearHint)
+    {
+        for (var i = 0; i < originalMatches.Count; i++)
+        {
+            var match = originalMatches[i];
+            if (spec.ExpectedHint.HasValue
+                && match.Hint != spec.ExpectedHint.Value)
+            {
+                throw PeHeaderParser.CreateBadImage(
+                    _imageLabel,
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Import symbol '{0}' in module '{1}' has hint 0x{2:X4}, expected 0x{3:X4}.",
+                        spec.OriginalSymbolName,
+                        spec.ModuleName,
+                        match.Hint,
+                        spec.ExpectedHint.Value));
+            }
+
+            VerifyThunkExpectedBytes(match, expectedBytes);
+        }
+
+        for (var i = 0; i < originalMatches.Count; i++)
+        {
+            ApplyThunkSymbolRewrite(originalMatches[i], expectedBytes, replacementBytes, clearHint);
+        }
+    }
+
+    private bool IsAlreadyPatchedSymbolRewrite(
+        PeImportSymbolRewrite spec,
+        List<NamedImportThunk> alreadyPatchedMatches,
+        byte[] replacementBytes,
+        bool requireZeroHint)
+    {
+        if (!spec.AllowDuplicateTargetSymbol
+            && !spec.AllowDuplicateModuleDescriptors)
+        {
+            return alreadyPatchedMatches.Count == 1
+                   && VerifyAlreadyPatchedThunk(alreadyPatchedMatches[0], replacementBytes, requireZeroHint);
+        }
+
+        for (var i = 0; i < alreadyPatchedMatches.Count; i++)
+        {
+            if (VerifyAlreadyPatchedThunk(alreadyPatchedMatches[i], replacementBytes, requireZeroHint))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void VerifyThunkExpectedBytes(
+        NamedImportThunk thunk,
+        byte[] expectedBytes)
+    {
+        var primaryOffset = MapRvaRangeToFileOffset(thunk.PrimaryByNameRva, 2 + expectedBytes.Length, out _);
+        if (!SliceEquals(_buffer, primaryOffset + 2, expectedBytes))
+        {
+            throw CreateRvaMismatchException(checked(thunk.PrimaryByNameRva + 2u), primaryOffset + 2);
+        }
+
+        if (thunk.SecondaryByNameRva != 0)
+        {
+            var secondaryOffset = MapRvaRangeToFileOffset(thunk.SecondaryByNameRva, 2 + expectedBytes.Length, out _);
+            if (!SliceEquals(_buffer, secondaryOffset + 2, expectedBytes))
+            {
+                throw CreateRvaMismatchException(checked(thunk.SecondaryByNameRva + 2u), secondaryOffset + 2);
+            }
+        }
     }
 
     private void PreflightValidateImportTables()
@@ -1194,16 +1401,16 @@ public sealed class PeImageEditor
                 throw PeHeaderParser.CreateBadImage(_imageLabel, "Malformed IMAGE_IMPORT_DESCRIPTOR entry.");
             }
 
-            var moduleName = ReadValidatedModuleCString(nameRva, out var nameFileOffset);
+            var moduleName = ReadValidatedModuleCString(nameRva, out _);
             result.Add(
                 new ImportModuleEntry(
                     descOffset,
                     nameRva,
-                    nameFileOffset,
                     moduleName,
                     originalFirstThunk,
                     firstThunk,
-                    timeDateStamp));
+                    timeDateStamp,
+                    isV1VaEntries: false));
             cursorRva = checked(cursorRva + (uint)ImportDescriptorSize);
         }
     }
@@ -1232,39 +1439,103 @@ public sealed class PeImageEditor
                 return result;
             }
 
-            var attributes = PeHeaderParser.ReadUInt32(_buffer, descOffset);
-            var dllNameRva = PeHeaderParser.ReadUInt32(_buffer, descOffset + 4);
-            var iatRva = PeHeaderParser.ReadUInt32(_buffer, descOffset + 12);
-            var intRva = PeHeaderParser.ReadUInt32(_buffer, descOffset + 16);
-            if ((attributes & DelayLoadRvaAttributeFlag) == 0
-                || dllNameRva == 0
-                || intRva == 0)
-            {
-                throw PeHeaderParser.CreateBadImage(
-                    _imageLabel,
-                    "Unsupported or malformed IMAGE_DELAYLOAD_DESCRIPTOR layout (expected RVA-based v2 descriptor).");
-            }
-
-            var moduleName = ReadValidatedModuleCString(dllNameRva, out var nameFileOffset);
-            ValidateThunkArray(intRva);
-            result.Add(
-                new ImportModuleEntry(
-                    descOffset,
-                    dllNameRva,
-                    nameFileOffset,
-                    moduleName,
-                    intRva,
-                    iatRva,
-                    timeDateStamp: 0));
+            result.Add(ParseSingleDelayImportDescriptor(descOffset));
             cursorRva = checked(cursorRva + (uint)DelayImportDescriptorSize);
         }
+    }
+
+    private ImportModuleEntry ParseSingleDelayImportDescriptor(int descOffset)
+    {
+        var attributes = PeHeaderParser.ReadUInt32(_buffer, descOffset);
+        if ((attributes & ~DelayLoadRvaAttributeFlag) != 0)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Unsupported IMAGE_DELAYLOAD_DESCRIPTOR attributes 0x{0:X8}.",
+                    attributes));
+        }
+
+        var isRvaBased = (attributes & DelayLoadRvaAttributeFlag) != 0;
+        if (!isRvaBased
+            && _headers.IsPe32Plus)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                "Unsupported v1 VA-based IMAGE_DELAYLOAD_DESCRIPTOR in a PE32+ image.");
+        }
+
+        var rawDllName = PeHeaderParser.ReadUInt32(_buffer, descOffset + 4);
+        var rawIat = PeHeaderParser.ReadUInt32(_buffer, descOffset + 12);
+        var rawInt = PeHeaderParser.ReadUInt32(_buffer, descOffset + 16);
+        if (rawDllName == 0
+            || rawInt == 0)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                "Malformed IMAGE_DELAYLOAD_DESCRIPTOR entry with zero DllName or INT pointer.");
+        }
+
+        var dllNameRva = TranslateDelayLoadAddressToRva(rawDllName, isRvaBased);
+        var iatRva = rawIat == 0 ? 0u : TranslateDelayLoadAddressToRva(rawIat, isRvaBased);
+        var intRva = TranslateDelayLoadAddressToRva(rawInt, isRvaBased);
+        var moduleName = ReadValidatedModuleCString(dllNameRva, out _);
+        ValidateThunkArray(intRva, isV1VaEntries: !isRvaBased);
+        return new ImportModuleEntry(
+            descOffset,
+            dllNameRva,
+            moduleName,
+            intRva,
+            iatRva,
+            timeDateStamp: 0,
+            isV1VaEntries: !isRvaBased);
+    }
+
+    private uint TranslateDelayLoadAddressToRva(
+        uint rawAddress,
+        bool isRvaBased)
+    {
+        if (isRvaBased)
+        {
+            return rawAddress;
+        }
+
+        if (rawAddress <= _headers.ImageBase)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "v1 delay-import VA 0x{0:X8} precedes PE ImageBase 0x{1:X}.",
+                    rawAddress,
+                    _headers.ImageBase));
+        }
+
+        var rva = rawAddress - _headers.ImageBase;
+        if (rva == 0
+            || rva >= _headers.SizeOfImage)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "v1 delay-import VA 0x{0:X8} translates to out-of-range RVA 0x{1:X} (SizeOfImage 0x{2:X}).",
+                    rawAddress,
+                    rva,
+                    _headers.SizeOfImage));
+        }
+
+        return (uint)rva;
     }
 
     private void RewriteDescriptorModuleNameCore(
         List<ImportModuleEntry> descriptors,
         string originalModuleName,
         string replacementModuleName,
-        string tableKind)
+        string tableKind,
+        bool allowDuplicateDescriptors,
+        bool allowExistingTargetModule)
     {
         var slotLength = originalModuleName.Length + 1;
         var expectedBytes = EncodeZeroPaddedAscii(originalModuleName, slotLength);
@@ -1279,38 +1550,35 @@ public sealed class PeImageEditor
             out var originalMatches,
             out var alreadyPatchedMatches);
 
-        if (originalMatches.Count > 1)
+        if (originalMatches.Count > 1
+            && !allowDuplicateDescriptors)
         {
             throw PeHeaderParser.CreateBadImage(
                 _imageLabel,
                 $"Ambiguous duplicate {tableKind} descriptor for module '{originalModuleName}'.");
         }
 
-        if (originalMatches.Count == 1)
+        if (originalMatches.Count >= 1)
         {
             if (!isSameName
-                && alreadyPatchedMatches.Count > 0)
+                && alreadyPatchedMatches.Count > 0
+                && !allowExistingTargetModule)
             {
                 throw PeHeaderParser.CreateBadImage(
                     _imageLabel,
                     $"Ambiguous {tableKind} module rewrite: '{replacementModuleName}' already exists alongside '{originalModuleName}'.");
             }
 
-            var fileOffset = MapRvaRangeToFileOffset(originalMatches[0].NameRva, slotLength, out _);
-            if (!SliceEquals(_buffer, fileOffset, expectedBytes))
-            {
-                throw CreateRvaMismatchException(originalMatches[0].NameRva, fileOffset);
-            }
-
-            WriteBufferIfDifferent(fileOffset, replacementBytes);
+            ApplyModuleNameRewriteMatches(originalMatches, slotLength, expectedBytes, replacementBytes);
             return;
         }
 
-        if (alreadyPatchedMatches.Count == 1
-            && SliceEquals(
-                _buffer,
-                MapRvaRangeToFileOffset(alreadyPatchedMatches[0].NameRva, slotLength, out _),
-                replacementBytes))
+        if (IsAlreadyPatchedModuleRewrite(
+                alreadyPatchedMatches,
+                slotLength,
+                replacementBytes,
+                allowDuplicateDescriptors,
+                allowExistingTargetModule))
         {
             return;
         }
@@ -1318,6 +1586,83 @@ public sealed class PeImageEditor
         throw PeHeaderParser.CreateBadImage(
             _imageLabel,
             $"Expected {tableKind} descriptor for module '{originalModuleName}' was not found.");
+    }
+
+    private void ApplyModuleNameRewriteMatches(
+        List<ImportModuleEntry> originalMatches,
+        int slotLength,
+        byte[] expectedBytes,
+        byte[] replacementBytes)
+    {
+        var fileOffsets = new int[originalMatches.Count];
+        for (var i = 0; i < originalMatches.Count; i++)
+        {
+            var fileOffset = MapRvaRangeToFileOffset(originalMatches[i].NameRva, slotLength, out _);
+            if (!SliceEquals(_buffer, fileOffset, expectedBytes))
+            {
+                throw CreateRvaMismatchException(originalMatches[i].NameRva, fileOffset);
+            }
+
+            fileOffsets[i] = fileOffset;
+        }
+
+        for (var i = 0; i < fileOffsets.Length; i++)
+        {
+            WriteBufferIfDifferent(fileOffsets[i], replacementBytes);
+        }
+    }
+
+    private bool IsAlreadyPatchedModuleRewrite(
+        List<ImportModuleEntry> alreadyPatchedMatches,
+        int slotLength,
+        byte[] replacementBytes,
+        bool allowDuplicateDescriptors,
+        bool allowExistingTargetModule)
+    {
+        if (!allowDuplicateDescriptors
+            && !allowExistingTargetModule)
+        {
+            return alreadyPatchedMatches.Count == 1
+                   && SliceEquals(
+                       _buffer,
+                       MapRvaRangeToFileOffset(alreadyPatchedMatches[0].NameRva, slotLength, out _),
+                       replacementBytes);
+        }
+
+        for (var i = 0; i < alreadyPatchedMatches.Count; i++)
+        {
+            var fileOffset = MapRvaRangeToFileOffset(alreadyPatchedMatches[i].NameRva, slotLength, out _);
+            if (SliceEquals(_buffer, fileOffset, replacementBytes))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private List<ImportModuleEntry> FindAllDescriptorsByModuleName(
+        List<ImportModuleEntry> descriptors,
+        string moduleName)
+    {
+        var matches = new List<ImportModuleEntry>();
+        for (var i = 0; i < descriptors.Count; i++)
+        {
+            var candidate = descriptors[i];
+            if (string.Equals(candidate.ModuleName, moduleName, StringComparison.OrdinalIgnoreCase))
+            {
+                matches.Add(candidate);
+            }
+        }
+
+        if (matches.Count == 0)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                $"Import descriptor for module '{moduleName}' was not found.");
+        }
+
+        return matches;
     }
 
     private ImportModuleEntry FindSingleDescriptorByModuleName(
@@ -1419,12 +1764,84 @@ public sealed class PeImageEditor
         return result;
     }
 
-    private void ValidateThunkArray(uint thunkTableRva)
+    private PeImportedSymbol[] CollectImportedSymbols(
+        List<ImportModuleEntry> descriptors,
+        bool isDelayImport)
     {
-        var nameRvas = ParseThunkNameRvas(thunkTableRva);
-        for (var i = 0; i < nameRvas.Length; i++)
+        var symbols = new List<PeImportedSymbol>();
+        var entrySize = (uint)(_headers.IsPe32Plus ? 8 : 4);
+        for (var descriptorIndex = 0; descriptorIndex < descriptors.Count; descriptorIndex++)
         {
-            var rva = nameRvas[i];
+            AppendDescriptorImportedSymbols(descriptors[descriptorIndex], descriptorIndex, entrySize, isDelayImport, symbols);
+        }
+
+#pragma warning disable IDE0305 // Simplify collection initialization
+        return symbols.ToArray();
+#pragma warning restore IDE0305 // Simplify collection initialization
+    }
+
+    private void AppendDescriptorImportedSymbols(
+        ImportModuleEntry entry,
+        int descriptorIndex,
+        uint entrySize,
+        bool isDelayImport,
+        List<PeImportedSymbol> symbols)
+    {
+        if (!isDelayImport
+            && entry.OriginalFirstThunk == 0
+            && entry.TimeDateStamp != 0)
+        {
+            throw PeHeaderParser.CreateBadImage(
+                _imageLabel,
+                $"Unsupported bound import descriptor without OriginalFirstThunk for module '{entry.ModuleName}'.");
+        }
+
+        var primaryRva = entry.OriginalFirstThunk != 0 ? entry.OriginalFirstThunk : entry.FirstThunk;
+        var parsedThunks = ParseThunkEntries(primaryRva, entry.IsV1VaEntries);
+        for (var thunkIndex = 0; thunkIndex < parsedThunks.Length; thunkIndex++)
+        {
+            var iatRva = entry.FirstThunk != 0
+                ? checked(entry.FirstThunk + ((uint)thunkIndex * entrySize))
+                : 0u;
+            var parsed = parsedThunks[thunkIndex];
+            if (parsed.Ordinal.HasValue)
+            {
+                symbols.Add(
+                    new PeImportedSymbol
+                    {
+                        ModuleName = entry.ModuleName,
+                        Ordinal = parsed.Ordinal,
+                        IatRva = iatRva,
+                        DescriptorIndex = descriptorIndex,
+                        IsDelayImport = isDelayImport,
+                    });
+            }
+            else
+            {
+                var symbolName = ReadValidatedImportByName(parsed.ByNameRva, out var hint, out _);
+                symbols.Add(
+                    new PeImportedSymbol
+                    {
+                        ModuleName = entry.ModuleName,
+                        SymbolName = symbolName,
+                        Hint = hint,
+                        ImportByNameRva = parsed.ByNameRva,
+                        IatRva = iatRva,
+                        DescriptorIndex = descriptorIndex,
+                        IsDelayImport = isDelayImport,
+                    });
+            }
+        }
+    }
+
+    private void ValidateThunkArray(
+        uint thunkTableRva,
+        bool isV1VaEntries)
+    {
+        var entries = ParseThunkEntries(thunkTableRva, isV1VaEntries);
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var rva = entries[i].ByNameRva;
             if (rva != 0)
             {
                 _ = ReadValidatedImportByName(rva, out _, out _);
@@ -1432,13 +1849,27 @@ public sealed class PeImageEditor
         }
     }
 
-#pragma warning disable S3776
     private uint[] ParseThunkNameRvas(uint thunkTableRva)
+    {
+        var entries = ParseThunkEntries(thunkTableRva, isV1VaEntries: false);
+        var rvas = new uint[entries.Length];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            rvas[i] = entries[i].ByNameRva;
+        }
+
+        return rvas;
+    }
+
+#pragma warning disable S3776
+    private (uint ByNameRva, ushort? Ordinal)[] ParseThunkEntries(
+        uint thunkTableRva,
+        bool isV1VaEntries)
 #pragma warning restore S3776
     {
         var entrySize = _headers.IsPe32Plus ? 8 : 4;
         var cursorRva = thunkTableRva;
-        var rvas = new List<uint>();
+        var entries = new List<(uint ByNameRva, ushort? Ordinal)>();
         while (true)
         {
             var offset = MapRvaRangeToFileOffset(cursorRva, entrySize, out _);
@@ -1448,13 +1879,13 @@ public sealed class PeImageEditor
                 if (value64 == 0)
                 {
 #pragma warning disable IDE0305 // Simplify collection initialization
-                    return rvas.ToArray();
+                    return entries.ToArray();
 #pragma warning restore IDE0305 // Simplify collection initialization
                 }
 
                 if ((value64 & 0x8000000000000000UL) != 0)
                 {
-                    rvas.Add(0);
+                    entries.Add((0u, (ushort)(value64 & 0xFFFFUL)));
                 }
                 else
                 {
@@ -1465,7 +1896,7 @@ public sealed class PeImageEditor
                             "PE32+ import-by-name RVA overflows 32-bit RVA range.");
                     }
 
-                    rvas.Add((uint)value64);
+                    entries.Add(((uint)value64, null));
                 }
             }
             else
@@ -1474,11 +1905,21 @@ public sealed class PeImageEditor
                 if (value32 == 0)
                 {
 #pragma warning disable IDE0305 // Simplify collection initialization
-                    return rvas.ToArray();
+                    return entries.ToArray();
 #pragma warning restore IDE0305 // Simplify collection initialization
                 }
 
-                rvas.Add((value32 & 0x80000000u) != 0 ? 0u : value32);
+                if ((value32 & 0x80000000u) != 0)
+                {
+                    entries.Add((0u, (ushort)(value32 & 0xFFFFu)));
+                }
+                else
+                {
+                    var byNameRva = isV1VaEntries
+                        ? TranslateDelayLoadAddressToRva(value32, isRvaBased: false)
+                        : value32;
+                    entries.Add((byNameRva, null));
+                }
             }
 
             cursorRva = checked(cursorRva + (uint)entrySize);
@@ -1847,17 +2288,15 @@ public sealed class PeImageEditor
     private readonly struct ImportModuleEntry(
         int descriptorFileOffset,
         uint nameRva,
-        int nameFileOffset,
         string moduleName,
         uint originalFirstThunk,
         uint firstThunk,
-        uint timeDateStamp)
+        uint timeDateStamp,
+        bool isV1VaEntries)
     {
         public int DescriptorFileOffset { get; } = descriptorFileOffset;
 
         public uint NameRva { get; } = nameRva;
-
-        public int NameFileOffset { get; } = nameFileOffset;
 
         public string ModuleName { get; } = moduleName;
 
@@ -1866,6 +2305,8 @@ public sealed class PeImageEditor
         public uint FirstThunk { get; } = firstThunk;
 
         public uint TimeDateStamp { get; } = timeDateStamp;
+
+        public bool IsV1VaEntries { get; } = isV1VaEntries;
     }
 
     [StructLayout(LayoutKind.Auto)]

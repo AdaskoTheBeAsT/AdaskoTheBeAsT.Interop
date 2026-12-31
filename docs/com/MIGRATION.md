@@ -258,7 +258,7 @@ The activation context's assembly directory now uses the directory containing th
 For contributors building this repository:
 
 - Install the SDK selected by `global.json`.
-- Use Microsoft.Testing.Platform syntax: `dotnet test --solution AdaskoTheBeAsT.Interop.COM.slnx` or `dotnet test --project <path-to-csproj>`.
+- Use Microsoft.Testing.Platform syntax: `dotnet test --solution AdaskoTheBeAsT.Interop.slnx` or `dotnet test --project <path-to-csproj>`.
 - Replace test commands targeting removed frameworks, for example `net462`, with a remaining target such as `net472`.
 - Install the required native C++ build tools and architecture-specific runtimes. See [build and test](README.md#build-and-test).
 

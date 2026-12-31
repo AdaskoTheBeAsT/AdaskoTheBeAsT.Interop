@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// <see cref="ComActivationOptions"/>-aware execution overloads while keeping <see cref="IComExecutor"/>
 /// source- and binary-compatible for existing implementations and decorators.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public interface IComActivationExecutor : IComExecutor

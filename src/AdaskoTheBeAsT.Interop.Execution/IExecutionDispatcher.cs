@@ -107,4 +107,31 @@ public interface IExecutionDispatcher<TSession> : IDisposable, IAsyncDisposable
         Func<TSession, CancellationToken, TResult> action,
         ExecutionRequestOptions? options = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Idempotently initiates shutdown of the dispatcher and asynchronously waits for
+    /// worker teardown to complete.
+    /// </summary>
+    /// <param name="shutdownMode">
+    /// Optional shutdown policy override applied only if this call is the first to initiate
+    /// shutdown (via <see cref="ShutdownAsync"/>, <see cref="IDisposable.Dispose"/>, or
+    /// <see cref="IAsyncDisposable.DisposeAsync"/>). When <see langword="null"/>, the
+    /// dispatcher's configured <see cref="ExecutionShutdownMode"/> is used.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Bounds only this caller's wait; cancelling the token does not interrupt or cancel
+    /// underlying session teardown or worker thread exit.
+    /// </param>
+    /// <returns>
+    /// A task that completes when all underlying worker threads have exited, or faults
+    /// with <see cref="OperationCanceledException"/> if <paramref name="cancellationToken"/>
+    /// is cancelled before teardown finishes.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="shutdownMode"/> is specified and is not a defined
+    /// <see cref="ExecutionShutdownMode"/> value.
+    /// </exception>
+    Task ShutdownAsync(
+        ExecutionShutdownMode? shutdownMode = null,
+        CancellationToken cancellationToken = default);
 }

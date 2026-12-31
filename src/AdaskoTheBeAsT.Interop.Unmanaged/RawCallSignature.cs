@@ -10,7 +10,7 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 
 internal static class RawCallSignature
 {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresUnreferencedCode("Inspects delegate signatures and nested field metadata.")]
 #endif
     public static MethodInfo Validate(
@@ -47,7 +47,7 @@ internal static class RawCallSignature
         return method;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresUnreferencedCode("Inspects nested field metadata.")]
 #endif
     private static bool IsSupportedParameter(
@@ -73,7 +73,7 @@ internal static class RawCallSignature
         "Sonar",
         "S3011",
         Justification = "Inspect private field types, without reading values, to reject hidden managed references.")]
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresUnreferencedCode("Inspects all instance fields, including private fields, recursively.")]
 #endif
     private static bool IsSupportedValue(Type type)

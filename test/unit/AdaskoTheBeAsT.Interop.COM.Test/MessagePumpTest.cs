@@ -131,7 +131,7 @@ public partial class MessagePumpTest
         });
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [SuppressUnmanagedCodeSecurity]
     internal static partial class SafeNativeMethods
     {

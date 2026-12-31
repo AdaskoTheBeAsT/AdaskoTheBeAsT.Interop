@@ -1,6 +1,6 @@
 using System;
 using System.Diagnostics;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Security.AccessControl;
@@ -13,7 +13,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// Executes delegates while holding a named operating-system mutex.
 /// This is useful when work must be serialized across threads or processes.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class MutexHelper
@@ -165,7 +165,7 @@ public static class MutexHelper
         Action action,
         CancellationToken cancellationToken = default)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(options);
 #else
         if (options is null)
@@ -190,7 +190,7 @@ public static class MutexHelper
     public static T RunInMutex<T>(
         string name, MutexExecutionOptions options, Func<T> func, CancellationToken cancellationToken = default)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(func);
 #else
@@ -247,7 +247,7 @@ public static class MutexHelper
 
     private static void ValidateAction(Action action)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(action);
 #else
         if (action is null)
@@ -277,7 +277,7 @@ public static class MutexHelper
 
     private static void ValidateName(string name, bool allowPrefix)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(name);
 #else
         if (name is null)
@@ -295,7 +295,7 @@ public static class MutexHelper
             unqualified = name.Substring("Local\\".Length);
         }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         if (unqualified.Length == 0 || unqualified.Contains('\\', StringComparison.Ordinal) || name.Contains('\0', StringComparison.Ordinal) || name.Length > 260)
 #else
         if (unqualified.Length == 0 || unqualified.Contains("\\") || name.Contains("\0") || name.Length > 260)

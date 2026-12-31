@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -15,7 +15,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// Scopes are thread-affine and must be used and disposed on the thread that activated them,
 /// in strict last-in-first-out (LIFO) order relative to nested scopes, handles, and callbacks.
 /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public interface IComActivationScope : IDisposable

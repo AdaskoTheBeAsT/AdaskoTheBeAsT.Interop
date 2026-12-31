@@ -270,6 +270,11 @@ public sealed class TrivialCoverageTest
             CancellationToken cancellationToken = default) =>
             default;
 
+        public Task ShutdownAsync(
+            ExecutionShutdownMode? shutdownMode = null,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
         public ValueTask DisposeAsync() => default;
 
         public void Dispose()

@@ -2,7 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -14,7 +14,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// when <c>LOCALE_USER_DEFAULT</c> is passed) and managed <see cref="CultureInfo.CurrentCulture"/> /
 /// <see cref="CultureInfo.CurrentUICulture"/>, restoring the prior values upon <see cref="Dispose"/>.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public sealed class ComAutomationLocaleScope : IDisposable

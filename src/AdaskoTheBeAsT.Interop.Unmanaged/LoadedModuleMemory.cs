@@ -257,6 +257,130 @@ public static class LoadedModuleMemory
     }
 
     /// <summary>
+    /// Redirects an ordinal import thunk in <paramref name="libraryHandle"/>'s runtime IAT to <paramref name="replacementFunction"/>,
+    /// returning the previous IAT slot pointer. Throws <see cref="EntryPointNotFoundException"/> if the ordinal import is absent.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module whose IAT slot will be updated.</param>
+    /// <param name="importedModuleName">Case-insensitive ASCII name of the imported module in <c>IMAGE_IMPORT_DESCRIPTOR</c>.</param>
+    /// <param name="ordinal">Non-zero 16-bit import ordinal.</param>
+    /// <param name="replacementFunction">Non-zero target function pointer.</param>
+    /// <returns>The function pointer previously stored in the IAT slot.</returns>
+    public static IntPtr RedirectImportOrdinal(
+        SafeLibraryHandle libraryHandle,
+        string importedModuleName,
+        ushort ordinal,
+        IntPtr replacementFunction)
+    {
+        if (TryRedirectImportOrdinal(
+                libraryHandle,
+                importedModuleName,
+                ordinal,
+                replacementFunction,
+                out var original))
+        {
+            return original;
+        }
+
+        throw new EntryPointNotFoundException(
+            $"Unable to find imported ordinal #{ordinal.ToString(CultureInfo.InvariantCulture)} from module '{importedModuleName}' in '{ResolveModuleLabel(libraryHandle)}'.");
+    }
+
+    /// <summary>
+    /// Redirects an ordinal import thunk in <paramref name="library"/>'s runtime IAT to <paramref name="replacementFunction"/>,
+    /// returning the previous IAT slot pointer. Throws <see cref="EntryPointNotFoundException"/> if the ordinal import is absent.
+    /// </summary>
+    /// <param name="library">Loaded Windows module whose IAT slot will be updated.</param>
+    /// <param name="importedModuleName">Case-insensitive ASCII name of the imported module in <c>IMAGE_IMPORT_DESCRIPTOR</c>.</param>
+    /// <param name="ordinal">Non-zero 16-bit import ordinal.</param>
+    /// <param name="replacementFunction">Non-zero target function pointer.</param>
+    /// <returns>The function pointer previously stored in the IAT slot.</returns>
+    public static IntPtr RedirectImportOrdinal(
+        UnmanagedLibrary library,
+        string importedModuleName,
+        ushort ordinal,
+        IntPtr replacementFunction)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(library);
+#endif
+#if NET472_OR_GREATER
+        if (library is null)
+        {
+            throw new ArgumentNullException(nameof(library));
+        }
+#endif
+
+        return RedirectImportOrdinal(library.SafeHandle, importedModuleName, ordinal, replacementFunction);
+    }
+
+    /// <summary>
+    /// Resolves each target system export via <see cref="UnmanagedLibrary.GetRequiredSystemExport"/> and redirects
+    /// the corresponding ordinal import in <paramref name="libraryHandle"/>'s runtime IAT.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module whose IAT slots will be updated.</param>
+    /// <param name="importedModuleName">Case-insensitive ASCII name of the imported module in <c>IMAGE_IMPORT_DESCRIPTOR</c>.</param>
+    /// <param name="redirects">Ordinal redirection entries specifying target Windows system modules and export names.</param>
+    public static void RedirectImportOrdinalsToSystemExports(
+        SafeLibraryHandle libraryHandle,
+        string importedModuleName,
+        IReadOnlyList<PeImportOrdinalRedirect> redirects)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(libraryHandle);
+        ArgumentNullException.ThrowIfNull(redirects);
+#endif
+#if NET472_OR_GREATER
+        if (libraryHandle is null)
+        {
+            throw new ArgumentNullException(nameof(libraryHandle));
+        }
+
+        if (redirects is null)
+        {
+            throw new ArgumentNullException(nameof(redirects));
+        }
+#endif
+
+        PeNameValidator.ValidateModuleNameArgument(importedModuleName, nameof(importedModuleName));
+        for (var i = 0; i < redirects.Count; i++)
+        {
+            var entry = redirects[i]
+                        ?? throw new ArgumentException(
+                            $"Ordinal redirect entry at index {i.ToString(CultureInfo.InvariantCulture)} cannot be null.",
+                            nameof(redirects));
+            var target = UnmanagedLibrary.GetRequiredSystemExport(
+                entry.TargetSystemModuleName,
+                entry.TargetExportName);
+            _ = RedirectImportOrdinal(libraryHandle, importedModuleName, entry.Ordinal, target);
+        }
+    }
+
+    /// <summary>
+    /// Resolves each target system export via <see cref="UnmanagedLibrary.GetRequiredSystemExport"/> and redirects
+    /// the corresponding ordinal import in <paramref name="library"/>'s runtime IAT.
+    /// </summary>
+    /// <param name="library">Loaded Windows module whose IAT slots will be updated.</param>
+    /// <param name="importedModuleName">Case-insensitive ASCII name of the imported module in <c>IMAGE_IMPORT_DESCRIPTOR</c>.</param>
+    /// <param name="redirects">Ordinal redirection entries specifying target Windows system modules and export names.</param>
+    public static void RedirectImportOrdinalsToSystemExports(
+        UnmanagedLibrary library,
+        string importedModuleName,
+        IReadOnlyList<PeImportOrdinalRedirect> redirects)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(library);
+#endif
+#if NET472_OR_GREATER
+        if (library is null)
+        {
+            throw new ArgumentNullException(nameof(library));
+        }
+#endif
+
+        RedirectImportOrdinalsToSystemExports(library.SafeHandle, importedModuleName, redirects);
+    }
+
+    /// <summary>
     /// Attempts to redirect an ordinal import thunk in <paramref name="libraryHandle"/>'s runtime IAT to <paramref name="replacementFunction"/>.
     /// </summary>
     /// <param name="libraryHandle">Handle for the loaded Windows module whose IAT slot will be updated.</param>
@@ -602,6 +726,362 @@ public static class LoadedModuleMemory
 
         ClearWritableBytesAtRva(library.SafeHandle, expectedIdentity, rva, byteCount);
     }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and reads a pointer-sized native value at <paramref name="rva"/>
+    /// inside a mapped PE section of <paramref name="libraryHandle"/>.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <returns>The native pointer value read from <paramref name="rva"/>.</returns>
+    public static IntPtr ReadPointerAtRva(
+        SafeLibraryHandle libraryHandle,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(libraryHandle);
+#endif
+#if NET472_OR_GREATER
+        if (libraryHandle is null)
+        {
+            throw new ArgumentNullException(nameof(libraryHandle));
+        }
+#endif
+
+        ValidateRvaArgument(rva);
+        var addedRef = false;
+        try
+        {
+            var baseAddress = AcquireMappedModuleBase(libraryHandle, ref addedRef);
+            var label = ResolveModuleLabel(libraryHandle);
+            var pe = InspectMappedPe(baseAddress, label);
+            EnsureIdentityMatches(pe.Identity, expectedIdentity, label);
+            _ = FindContainingMappedSection(pe, rva, IntPtr.Size, label);
+            Thread.MemoryBarrier();
+            return Marshal.ReadIntPtr(AddRva(baseAddress, rva));
+        }
+        finally
+        {
+            if (addedRef)
+            {
+                libraryHandle.DangerousRelease();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and reads a pointer-sized native value at <paramref name="rva"/>
+    /// inside a mapped PE section of <paramref name="library"/>.
+    /// </summary>
+    /// <param name="library">Loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <returns>The native pointer value read from <paramref name="rva"/>.</returns>
+    public static IntPtr ReadPointerAtRva(
+        UnmanagedLibrary library,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(library);
+#endif
+#if NET472_OR_GREATER
+        if (library is null)
+        {
+            throw new ArgumentNullException(nameof(library));
+        }
+#endif
+
+        return ReadPointerAtRva(library.SafeHandle, expectedIdentity, rva);
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and reads a 32-bit signed integer at <paramref name="rva"/>
+    /// inside a mapped PE section of <paramref name="libraryHandle"/>.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <returns>The 32-bit signed integer read from <paramref name="rva"/>.</returns>
+    public static int ReadInt32AtRva(
+        SafeLibraryHandle libraryHandle,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(libraryHandle);
+#endif
+#if NET472_OR_GREATER
+        if (libraryHandle is null)
+        {
+            throw new ArgumentNullException(nameof(libraryHandle));
+        }
+#endif
+
+        ValidateRvaArgument(rva);
+        var addedRef = false;
+        try
+        {
+            var baseAddress = AcquireMappedModuleBase(libraryHandle, ref addedRef);
+            var label = ResolveModuleLabel(libraryHandle);
+            var pe = InspectMappedPe(baseAddress, label);
+            EnsureIdentityMatches(pe.Identity, expectedIdentity, label);
+            _ = FindContainingMappedSection(pe, rva, sizeof(int), label);
+            Thread.MemoryBarrier();
+            return Marshal.ReadInt32(AddRva(baseAddress, rva));
+        }
+        finally
+        {
+            if (addedRef)
+            {
+                libraryHandle.DangerousRelease();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and reads a 32-bit signed integer at <paramref name="rva"/>
+    /// inside a mapped PE section of <paramref name="library"/>.
+    /// </summary>
+    /// <param name="library">Loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <returns>The 32-bit signed integer read from <paramref name="rva"/>.</returns>
+    public static int ReadInt32AtRva(
+        UnmanagedLibrary library,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(library);
+#endif
+#if NET472_OR_GREATER
+        if (library is null)
+        {
+            throw new ArgumentNullException(nameof(library));
+        }
+#endif
+
+        return ReadInt32AtRva(library.SafeHandle, expectedIdentity, rva);
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and reads a 32-bit unsigned integer at <paramref name="rva"/>
+    /// inside a mapped PE section of <paramref name="libraryHandle"/>.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <returns>The 32-bit unsigned integer read from <paramref name="rva"/>.</returns>
+    public static uint ReadUInt32AtRva(
+        SafeLibraryHandle libraryHandle,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva) =>
+        unchecked((uint)ReadInt32AtRva(libraryHandle, expectedIdentity, rva));
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and reads a 32-bit unsigned integer at <paramref name="rva"/>
+    /// inside a mapped PE section of <paramref name="library"/>.
+    /// </summary>
+    /// <param name="library">Loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <returns>The 32-bit unsigned integer read from <paramref name="rva"/>.</returns>
+    public static uint ReadUInt32AtRva(
+        UnmanagedLibrary library,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva) =>
+        unchecked((uint)ReadInt32AtRva(library, expectedIdentity, rva));
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and that the native pointer at <paramref name="rva"/> equals
+    /// <paramref name="expectedCurrentValue"/> (or <paramref name="replacementValue"/> for idempotence), then writes
+    /// <paramref name="replacementValue"/> while temporarily adjusting page protection when required.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <param name="expectedCurrentValue">Expected unpatched pointer value at <paramref name="rva"/>.</param>
+    /// <param name="replacementValue">Replacement pointer value to store.</param>
+    /// <param name="flushInstructionCache">When <see langword="true"/>, flushes the process instruction cache even on non-executable sections.</param>
+    public static void WriteVerifiedPointerAtRva(
+        SafeLibraryHandle libraryHandle,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva,
+        IntPtr expectedCurrentValue,
+        IntPtr replacementValue,
+        bool flushInstructionCache = false)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(libraryHandle);
+#endif
+#if NET472_OR_GREATER
+        if (libraryHandle is null)
+        {
+            throw new ArgumentNullException(nameof(libraryHandle));
+        }
+#endif
+
+        ValidateRvaArgument(rva);
+        WriteVerifiedBytesCore(
+            libraryHandle,
+            expectedIdentity,
+            rva,
+            PointerToBytes(expectedCurrentValue),
+            PointerToBytes(replacementValue),
+            flushInstructionCache);
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and writes <paramref name="replacementValue"/> at <paramref name="rva"/>
+    /// on <paramref name="library"/>.
+    /// </summary>
+    /// <param name="library">Loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a mapped PE section.</param>
+    /// <param name="expectedCurrentValue">Expected unpatched pointer value at <paramref name="rva"/>.</param>
+    /// <param name="replacementValue">Replacement pointer value to store.</param>
+    /// <param name="flushInstructionCache">When <see langword="true"/>, flushes the process instruction cache even on non-executable sections.</param>
+    public static void WriteVerifiedPointerAtRva(
+        UnmanagedLibrary library,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva,
+        IntPtr expectedCurrentValue,
+        IntPtr replacementValue,
+        bool flushInstructionCache = false)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(library);
+#endif
+#if NET472_OR_GREATER
+        if (library is null)
+        {
+            throw new ArgumentNullException(nameof(library));
+        }
+#endif
+
+        WriteVerifiedPointerAtRva(
+            library.SafeHandle,
+            expectedIdentity,
+            rva,
+            expectedCurrentValue,
+            replacementValue,
+            flushInstructionCache);
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and atomically exchanges the pointer-sized slot at <paramref name="rva"/>
+    /// inside a writable, non-executable PE section (<c>.data</c> or <c>.bss</c>) with <paramref name="replacementValue"/>.
+    /// </summary>
+    /// <param name="libraryHandle">Handle for the loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a writable non-executable section.</param>
+    /// <param name="replacementValue">New pointer value to store in the slot.</param>
+    /// <returns>The pointer value previously stored at <paramref name="rva"/>.</returns>
+    public static IntPtr ExchangeWritablePointerAtRva(
+        SafeLibraryHandle libraryHandle,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva,
+        IntPtr replacementValue)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(libraryHandle);
+#endif
+#if NET472_OR_GREATER
+        if (libraryHandle is null)
+        {
+            throw new ArgumentNullException(nameof(libraryHandle));
+        }
+#endif
+
+        ValidateRvaArgument(rva);
+        var addedRef = false;
+        try
+        {
+            var baseAddress = AcquireMappedModuleBase(libraryHandle, ref addedRef);
+            var label = ResolveModuleLabel(libraryHandle);
+            var pe = InspectMappedPe(baseAddress, label);
+            EnsureIdentityMatches(pe.Identity, expectedIdentity, label);
+
+            var section = FindContainingMappedSection(pe, rva, IntPtr.Size, label);
+            if ((section.Characteristics & ImageScnMemWrite) == 0
+                || (section.Characteristics & ImageScnMemExecute) != 0)
+            {
+                throw new InvalidOperationException(
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "ExchangeWritablePointerAtRva requires RVA range 0x{0:X}+0x{1:X} in '{2}' to reside in a non-executable writable section (.data/.bss); section characteristics are 0x{3:X8}.",
+                        rva,
+                        IntPtr.Size,
+                        label,
+                        section.Characteristics));
+            }
+
+            return ExchangePointerSlot(AddRva(baseAddress, rva), replacementValue);
+        }
+        finally
+        {
+            if (addedRef)
+            {
+                libraryHandle.DangerousRelease();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="expectedIdentity"/> and atomically exchanges the pointer-sized slot at <paramref name="rva"/>
+    /// inside a writable, non-executable PE section (<c>.data</c> or <c>.bss</c>) of <paramref name="library"/>
+    /// with <paramref name="replacementValue"/>.
+    /// </summary>
+    /// <param name="library">Loaded Windows module.</param>
+    /// <param name="expectedIdentity">Expected PE module identity.</param>
+    /// <param name="rva">Non-zero relative virtual address inside a writable non-executable section.</param>
+    /// <param name="replacementValue">New pointer value to store in the slot.</param>
+    /// <returns>The pointer value previously stored at <paramref name="rva"/>.</returns>
+    public static IntPtr ExchangeWritablePointerAtRva(
+        UnmanagedLibrary library,
+        LoadedModuleIdentity expectedIdentity,
+        uint rva,
+        IntPtr replacementValue)
+    {
+#if NET10_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(library);
+#endif
+#if NET472_OR_GREATER
+        if (library is null)
+        {
+            throw new ArgumentNullException(nameof(library));
+        }
+#endif
+
+        return ExchangeWritablePointerAtRva(library.SafeHandle, expectedIdentity, rva, replacementValue);
+    }
+
+    private static void ValidateRvaArgument(uint rva)
+    {
+        if (rva == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rva), rva, "RVA must be non-zero.");
+        }
+    }
+
+    private static byte[] PointerToBytes(IntPtr value)
+    {
+        return IntPtr.Size == 8
+            ? BitConverter.GetBytes(value.ToInt64())
+            : BitConverter.GetBytes(value.ToInt32());
+    }
+
+#pragma warning disable S6640 // Atomic Interlocked.Exchange on a verified writable non-executable PE data slot.
+    private static unsafe IntPtr ExchangePointerSlot(
+        IntPtr slotAddress,
+        IntPtr replacementValue)
+    {
+        return Interlocked.Exchange(ref *(IntPtr*)slotAddress.ToPointer(), replacementValue);
+    }
+#pragma warning restore S6640
 
     private static void ValidateReplacementFunction(IntPtr replacementFunction)
     {

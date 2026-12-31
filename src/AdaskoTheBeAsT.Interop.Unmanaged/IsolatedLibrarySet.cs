@@ -42,11 +42,15 @@ public sealed class IsolatedLibrarySet : IDisposable
 
     private static readonly ConcurrentBag<PinnedSetRetention> _pinnedProcessSets = [];
 
+    private static readonly ConcurrentDictionary<string, Lazy<PinnedReusableSet>> _reusablePinnedSets =
+        new(StringComparer.OrdinalIgnoreCase);
+
     private readonly string _workerDirectory;
     private readonly int _owningThreadId;
     private readonly bool _enforceOwningThreadAffinity;
     private readonly bool _deleteDirectoryOnDispose;
     private readonly bool _pinModulesForProcessLifetime;
+    private readonly bool _isSharedPinnedInstance;
     private readonly string[] _loadOrder;
     private readonly UnmanagedLibrary[] _orderedLibraries;
     private readonly string[] _reservedCompanionModuleNames;
@@ -86,6 +90,24 @@ public sealed class IsolatedLibrarySet : IDisposable
         _onModuleUnloaded = onModuleUnloaded;
     }
 
+    private IsolatedLibrarySet(
+        PinnedReusableSet pinned,
+        bool enforceOwningThreadAffinity)
+    {
+        _workerDirectory = pinned.WorkerDirectory;
+        _owningThreadId = pinned.OwningThreadId;
+        _enforceOwningThreadAffinity = enforceOwningThreadAffinity;
+        _deleteDirectoryOnDispose = false;
+        _pinModulesForProcessLifetime = true;
+        _isSharedPinnedInstance = true;
+        _loadOrder = pinned.LoadOrder;
+        _orderedLibraries = pinned.OrderedLibraries;
+        _reservedCompanionModuleNames = pinned.ReservedCompanionModuleNames;
+        _librariesByLogicalName = pinned.LibrariesByLogicalName;
+        _stagedPathsByLogicalName = pinned.StagedPathsByLogicalName;
+        _onModuleUnloaded = null;
+    }
+
     /// <summary>
     /// Gets the full path of the private worker directory holding the staged DLL copies.
     /// </summary>
@@ -120,6 +142,21 @@ public sealed class IsolatedLibrarySet : IDisposable
 #pragma warning restore RCS1085 // Use auto-implemented property
 
     /// <summary>
+    /// Gets a value indicating whether the native libraries in this set remain pinned for the process lifetime on disposal.
+    /// </summary>
+#pragma warning disable RCS1085 // Use auto-implemented property
+    public bool IsProcessPinned => _pinModulesForProcessLifetime;
+#pragma warning restore RCS1085 // Use auto-implemented property
+
+    /// <summary>
+    /// Gets a value indicating whether this instance is a reusable lease backed by a shared process-pinned worker set
+    /// created via <see cref="GetOrCreatePinned"/>.
+    /// </summary>
+#pragma warning disable RCS1085 // Use auto-implemented property
+    public bool IsSharedPinnedInstance => _isSharedPinnedInstance;
+#pragma warning restore RCS1085 // Use auto-implemented property
+
+    /// <summary>
     /// Gets the loaded <see cref="UnmanagedLibrary"/> for <paramref name="logicalName"/>. Ownership remains with this <see cref="IsolatedLibrarySet"/>.
     /// </summary>
     /// <param name="logicalName">Logical module name registered in <see cref="IsolatedLibrarySetOptions.Modules"/>.</param>
@@ -134,6 +171,57 @@ public sealed class IsolatedLibrarySet : IDisposable
     public static IsolatedLibrarySet Create(IsolatedLibrarySetOptions options)
     {
         return CreateCore(options, stagingFaultHook: null, onModuleUnloaded: null);
+    }
+
+    /// <summary>
+    /// Returns a live lease to a process-pinned isolated native library set for the worker slot specified in
+    /// <paramref name="options"/>, creating and caching the pinned worker set on first acquisition and reusing
+    /// its pinned handles on subsequent calls for the same worker directory.
+    /// </summary>
+    /// <param name="options">Isolation configuration with <see cref="IsolatedLibrarySetOptions.PinModulesForProcessLifetime"/> set to <see langword="true"/>.</param>
+    /// <returns>
+    /// A live <see cref="IsolatedLibrarySet"/> lease whose <see cref="IsProcessPinned"/> and
+    /// <see cref="IsSharedPinnedInstance"/> properties are <see langword="true"/>. Disposing the returned lease marks
+    /// only that lease disposed without unloading the pinned modules or releasing reservations.
+    /// </returns>
+    public static IsolatedLibrarySet GetOrCreatePinned(IsolatedLibrarySetOptions options)
+    {
+        ValidateOptions(options, out var fullSourceDir, out _, out var workerDirectory);
+        if (!options.PinModulesForProcessLifetime)
+        {
+            throw new ArgumentException(
+                "IsolatedLibrarySet.GetOrCreatePinned requires PinModulesForProcessLifetime to be true.",
+                nameof(options));
+        }
+
+        var lazy = _reusablePinnedSets.GetOrAdd(
+            workerDirectory,
+            _ => new Lazy<PinnedReusableSet>(
+                () => CreatePinnedReusableSet(options, fullSourceDir),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+
+        PinnedReusableSet pinned;
+        try
+        {
+            pinned = lazy.Value;
+        }
+        catch
+        {
+            _ = ((ICollection<KeyValuePair<string, Lazy<PinnedReusableSet>>>)_reusablePinnedSets).Remove(
+                new KeyValuePair<string, Lazy<PinnedReusableSet>>(workerDirectory, lazy));
+            throw;
+        }
+
+        pinned.VerifyCompatibleWith(fullSourceDir, options);
+        var enforceAffinity = options.EnforceOwningThreadAffinity || pinned.EnforceOwningThreadAffinity;
+        if (enforceAffinity
+            && Environment.CurrentManagedThreadId != pinned.OwningThreadId)
+        {
+            throw new InvalidOperationException(
+                $"Pinned IsolatedLibrarySet for '{workerDirectory}' enforces owning-thread affinity to managed thread {pinned.OwningThreadId.ToString(CultureInfo.InvariantCulture)} and cannot be reused from thread {Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture)}.");
+        }
+
+        return new IsolatedLibrarySet(pinned, enforceAffinity);
     }
 
     /// <summary>
@@ -273,6 +361,11 @@ public sealed class IsolatedLibrarySet : IDisposable
             return;
         }
 
+        if (_isSharedPinnedInstance)
+        {
+            return;
+        }
+
         if (_pinModulesForProcessLifetime)
         {
 #pragma warning disable IDISP001 // Dispose created
@@ -382,6 +475,37 @@ public sealed class IsolatedLibrarySet : IDisposable
             TryDeleteOwnedWorkerDirectoryWithRetry(workerDirectory);
             throw;
         }
+    }
+
+    private static PinnedReusableSet CreatePinnedReusableSet(
+        IsolatedLibrarySetOptions options,
+        string fullSourceDir)
+    {
+#pragma warning disable CA2000, IDISP001 // Ownership of pinned libraries and directory lease transfers permanently to PinnedReusableSet.
+        var created = CreateCore(options, stagingFaultHook: null, onModuleUnloaded: null);
+        var moduleSourceMap = new Dictionary<string, string>(
+            options.Modules.Count,
+            StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < options.Modules.Count; i++)
+        {
+            var spec = options.Modules[i];
+            moduleSourceMap[spec.LogicalName] = spec.SourceFileName;
+        }
+
+        var leaseStream = Interlocked.Exchange(ref created._leaseStream, value: null);
+#pragma warning restore CA2000, IDISP001
+        return new PinnedReusableSet(
+            fullSourceDir,
+            created._workerDirectory,
+            created._owningThreadId,
+            created._enforceOwningThreadAffinity,
+            created._loadOrder,
+            created._orderedLibraries,
+            created._reservedCompanionModuleNames,
+            created._librariesByLogicalName,
+            created._stagedPathsByLogicalName,
+            leaseStream,
+            moduleSourceMap);
     }
 
     private static Dictionary<string, string> StagePreparedModules(
@@ -665,15 +789,33 @@ public sealed class IsolatedLibrarySet : IDisposable
                 throw new FileNotFoundException($"Source native library '{sourcePath}' does not exist.", sourcePath);
             }
 
-            var editor = PeImageEditor.FromFile(sourcePath, validation);
+            var moduleValidation = spec.ValidationOptions ?? validation;
+            var editor = PeImageEditor.FromFile(sourcePath, moduleValidation);
             var hasInitialMod = false;
-            foreach (var removalItem in spec.ImportModuleRemovals)
+            for (var r = 0; r < spec.ImportModuleRemovals.Count; r++)
             {
-                var removal = removalItem
+                var removal = spec.ImportModuleRemovals[r]
                               ?? throw new ArgumentException(
                                   $"Null ImportModuleRemovals entry on '{spec.LogicalName}'.",
                                   nameof(options));
                 editor.RemoveImportModule(removal);
+                hasInitialMod = true;
+            }
+
+            if (spec.ImportModuleRewrites is null)
+            {
+                throw new ArgumentException(
+                    $"ImportModuleRewrites cannot be null on '{spec.LogicalName}'.",
+                    nameof(options));
+            }
+
+            for (var r = 0; r < spec.ImportModuleRewrites.Count; r++)
+            {
+                var moduleRewrite = spec.ImportModuleRewrites[r]
+                                    ?? throw new ArgumentException(
+                                        $"Null ImportModuleRewrites entry on '{spec.LogicalName}'.",
+                                        nameof(options));
+                editor.RewriteImportModuleName(moduleRewrite);
                 hasInitialMod = true;
             }
 
@@ -891,7 +1033,7 @@ public sealed class IsolatedLibrarySet : IDisposable
                       ?? throw new ArgumentException(
                           $"Null ImportSymbolRewrites entry on '{node.Spec.LogicalName}'.",
                           nameof(node));
-            node.Editor.RewriteImportSymbol(sym.ModuleName, sym.OriginalSymbolName, sym.ReplacementSymbolName);
+            node.Editor.RewriteImportSymbol(sym);
             modified = true;
         }
 
@@ -1325,7 +1467,7 @@ public sealed class IsolatedLibrarySet : IDisposable
             File.Copy(sourceFilePath, tempPath, overwrite: false);
             File.SetAttributes(tempPath, FileAttributes.Normal);
             File.SetLastWriteTimeUtc(tempPath, sourceInfo.LastWriteTimeUtc);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             File.Move(tempPath, targetFilePath, overwrite: true);
 #else
             if (File.Exists(targetFilePath))
@@ -1870,5 +2012,80 @@ public sealed class IsolatedLibrarySet : IDisposable
         public UnmanagedLibrary[] Libraries { get; } = libraries;
 
         public FileStream? LeaseStream { get; } = leaseStream;
+    }
+
+    [SuppressMessage(
+        "IDisposableAnalyzers.Correctness",
+        "IDISP006",
+        Justification =
+            "Intentionally roots reusable process-pinned module handles and lease stream for process lifetime.")]
+    [SuppressMessage(
+        "Design",
+        "CA1001",
+        Justification =
+            "Intentionally roots reusable process-pinned module handles and lease stream for process lifetime.")]
+#pragma warning disable S107
+    private sealed class PinnedReusableSet(
+        string sourceDirectory,
+        string workerDirectory,
+        int owningThreadId,
+        bool enforceOwningThreadAffinity,
+        string[] loadOrder,
+        UnmanagedLibrary[] orderedLibraries,
+        string[] reservedCompanionModuleNames,
+        IReadOnlyDictionary<string, UnmanagedLibrary> librariesByLogicalName,
+        IReadOnlyDictionary<string, string> stagedPathsByLogicalName,
+        FileStream? leaseStream,
+        Dictionary<string, string> moduleSourceByLogicalName)
+#pragma warning restore S107
+    {
+        public string SourceDirectory { get; } = sourceDirectory;
+
+        public string WorkerDirectory { get; } = workerDirectory;
+
+        public int OwningThreadId { get; } = owningThreadId;
+
+        public bool EnforceOwningThreadAffinity { get; } = enforceOwningThreadAffinity;
+
+        public string[] LoadOrder { get; } = loadOrder;
+
+        public UnmanagedLibrary[] OrderedLibraries { get; } = orderedLibraries;
+
+        public string[] ReservedCompanionModuleNames { get; } = reservedCompanionModuleNames;
+
+        public IReadOnlyDictionary<string, UnmanagedLibrary> LibrariesByLogicalName { get; } = librariesByLogicalName;
+
+        public IReadOnlyDictionary<string, string> StagedPathsByLogicalName { get; } = stagedPathsByLogicalName;
+
+        public FileStream? LeaseStream { get; } = leaseStream;
+
+        public void VerifyCompatibleWith(
+            string fullSourceDirectory,
+            IsolatedLibrarySetOptions options)
+        {
+            if (!string.Equals(SourceDirectory, fullSourceDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Pinned IsolatedLibrarySet for '{WorkerDirectory}' was initialized from '{SourceDirectory}' and cannot be reused with SourceDirectory '{fullSourceDirectory}'.");
+            }
+
+            if (options.Modules.Count != moduleSourceByLogicalName.Count)
+            {
+                throw new InvalidOperationException(
+                    $"Pinned IsolatedLibrarySet for '{WorkerDirectory}' defines {moduleSourceByLogicalName.Count.ToString(CultureInfo.InvariantCulture)} module(s), but caller specified {options.Modules.Count.ToString(CultureInfo.InvariantCulture)}.");
+            }
+
+            for (var i = 0; i < options.Modules.Count; i++)
+            {
+                var spec = options.Modules[i]
+                           ?? throw new ArgumentException("Module specification entry cannot be null.", nameof(options));
+                if (!moduleSourceByLogicalName.TryGetValue(spec.LogicalName, out var expectedSource)
+                    || !string.Equals(expectedSource, spec.SourceFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"Pinned IsolatedLibrarySet for '{WorkerDirectory}' does not match module specification '{spec.LogicalName}' -> '{spec.SourceFileName}'.");
+                }
+            }
+        }
     }
 }

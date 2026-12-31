@@ -16,36 +16,68 @@ internal static class ExecutionHelpers
         }
     }
 
+    internal static void ValidateShutdownMode(ExecutionShutdownMode shutdownMode, string paramName)
+    {
+        if (shutdownMode != ExecutionShutdownMode.Drain && shutdownMode != ExecutionShutdownMode.CancelPending)
+        {
+#pragma warning disable S3928, MA0015, S3236
+            throw new ArgumentOutOfRangeException(paramName);
+#pragma warning restore S3928, MA0015, S3236
+        }
+    }
+
+    internal static void ValidateDisposeTimeout(TimeSpan disposeTimeout, string paramName)
+    {
+        if ((disposeTimeout < TimeSpan.Zero && disposeTimeout != Timeout.InfiniteTimeSpan) ||
+            disposeTimeout.TotalMilliseconds > int.MaxValue)
+        {
+#pragma warning disable S3928, MA0015, S3236
+            throw new ArgumentOutOfRangeException(paramName);
+#pragma warning restore S3928, MA0015, S3236
+        }
+    }
+
     internal static Task WaitForStartupAsync(Task startupTask, CancellationToken cancellationToken)
     {
-        // Safe to return a task started on a different thread (VSTHRD003 disabled): startupTask is
-        // the worker's own startup TaskCompletionSource, produced by ExecutionWorker.Process on a
-        // dedicated worker Thread. Awaiting it externally is the explicit contract of
-        // ExecutionWorker.InitializeAsync, and the TCS is built with RunContinuationsAsynchronously
-        // so no caller context is captured or inlined.
+        // Safe to forward externally-started startup task (VSTHRD003 disabled): completed via
+        // RunContinuationsAsynchronously on ExecutionWorker's dedicated Thread.
 #pragma warning disable VSTHRD003
-#if NET8_0_OR_GREATER
-        return startupTask.WaitAsync(cancellationToken);
+        return WaitForCompletionAsync(startupTask, cancellationToken);
+#pragma warning restore VSTHRD003
+    }
+
+    internal static Task WaitForCompletionAsync(Task task, CancellationToken cancellationToken)
+    {
+        // Safe to return a task completed externally (VSTHRD003 disabled): task is an
+        // internal startup/shutdown/drain TaskCompletionSource completed with
+        // RunContinuationsAsynchronously on a dedicated worker thread or thread pool, so
+        // no caller SynchronizationContext is captured or inlined.
+#pragma warning disable VSTHRD003
+        if (task.IsCompleted || !cancellationToken.CanBeCanceled)
+        {
+            return task;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
+#if NET10_0_OR_GREATER
+        return task.WaitAsync(cancellationToken);
 #else
-        return WaitAsyncPolyfillCoreAsync(startupTask, cancellationToken);
+        return WaitAsyncPolyfillCoreAsync(task, cancellationToken);
 #endif
 #pragma warning restore VSTHRD003
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     private static async Task WaitAsyncPolyfillCoreAsync(Task task, CancellationToken cancellationToken)
     {
         // Safe to await a task produced outside this method (VSTHRD003 disabled): the input `task`
-        // is owned and completed by ExecutionWorker's dedicated worker Thread, and awaiting it from
-        // InitializeAsync is the designed API contract. The TCS uses RunContinuationsAsynchronously
-        // so continuations do not inline back onto the caller context.
+        // is owned and completed by an ExecutionWorker / ExecutionPipelineCoordinator background
+        // thread with RunContinuationsAsynchronously so continuations do not inline onto the caller.
 #pragma warning disable VSTHRD003
-        if (!cancellationToken.CanBeCanceled || task.IsCompleted)
-        {
-            await task.ConfigureAwait(false);
-            return;
-        }
-
         var cancellationTcs = new TaskCompletionSource<object?>(
             TaskCreationOptions.RunContinuationsAsynchronously);
 

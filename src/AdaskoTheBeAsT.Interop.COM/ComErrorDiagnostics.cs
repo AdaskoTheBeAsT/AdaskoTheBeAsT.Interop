@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -13,7 +13,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// enriching <see cref="COMException"/> instances, and unpacking Visual Basic 6 / ActiveX
 /// <c>FACILITY_CONTROL</c>, <c>DISP_E_*</c>, and <c>FACILITY_ITF</c> <c>HRESULT</c> codes.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class ComErrorDiagnostics

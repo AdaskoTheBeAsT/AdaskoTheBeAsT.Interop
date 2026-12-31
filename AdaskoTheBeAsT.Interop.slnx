@@ -37,6 +37,7 @@
     <Project Path="src/AdaskoTheBeAsT.Interop.Execution.AspNetCore/AdaskoTheBeAsT.Interop.Execution.AspNetCore.csproj" />
     <Project Path="src/AdaskoTheBeAsT.Interop.Threading/AdaskoTheBeAsT.Interop.Threading.csproj" />
     <Project Path="src/AdaskoTheBeAsT.Interop.Unmanaged/AdaskoTheBeAsT.Interop.Unmanaged.csproj" />
+    <Project Path="src/AdaskoTheBeAsT.Interop.Unmanaged.Generators/AdaskoTheBeAsT.Interop.Unmanaged.Generators.csproj" />
     <Project Path="src/AdaskoTheBeAsT.Interop.COM/AdaskoTheBeAsT.Interop.COM.csproj" />
   </Folder>
   <Folder Name="/src/.props/">
@@ -56,6 +57,7 @@
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.Execution.AspNetCore.Test/AdaskoTheBeAsT.Interop.Execution.AspNetCore.Test.csproj" />
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.Threading.Test/AdaskoTheBeAsT.Interop.Threading.Test.csproj" />
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test/AdaskoTheBeAsT.Interop.Unmanaged.Test.csproj" />
+    <Project Path="test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Generators.Test/AdaskoTheBeAsT.Interop.Unmanaged.Generators.Test.csproj" />
     <Project Path="test/unit/AdaskoTheBeAsT.Interop.COM.Test/AdaskoTheBeAsT.Interop.COM.Test.csproj" />
   </Folder>
 </Solution>

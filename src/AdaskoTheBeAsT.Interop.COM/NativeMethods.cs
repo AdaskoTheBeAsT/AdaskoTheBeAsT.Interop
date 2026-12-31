@@ -130,7 +130,7 @@ internal static partial class NativeMethods
 
     internal static int QueryInterface(IntPtr unk, ref Guid iid, out IntPtr ppv)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return Marshal.QueryInterface(unk, in iid, out ppv);
 #else
         return Marshal.QueryInterface(unk, ref iid, out ppv);
@@ -191,7 +191,7 @@ internal static partial class NativeMethods
     }
 }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 internal static partial class NativeMethods
 {
     [DllImport("Kernel32.dll", SetLastError = true)]
@@ -251,6 +251,12 @@ internal static partial class NativeMethods
 
     [DllImport("combase.dll", ExactSpelling = true)]
     internal static extern void CoUninitialize();
+
+    [DllImport("ole32.dll", ExactSpelling = true)]
+    internal static extern int OleInitialize(IntPtr pvReserved);
+
+    [DllImport("ole32.dll", ExactSpelling = true)]
+    internal static extern void OleUninitialize();
 
     [DllImport("combase.dll", ExactSpelling = true)]
     internal static extern int CoIncrementMTAUsage(out IntPtr pCookie);
@@ -415,7 +421,7 @@ internal static partial class NativeMethods
         [MarshalAs(UnmanagedType.Bool)] bool bAlertable);
 }
 #endif
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 internal static partial class NativeMethods
 {
     [LibraryImport("Kernel32.dll", SetLastError = true)]
@@ -477,6 +483,12 @@ internal static partial class NativeMethods
 
     [LibraryImport("combase.dll")]
     internal static partial void CoUninitialize();
+
+    [LibraryImport("ole32.dll")]
+    internal static partial int OleInitialize(IntPtr pvReserved);
+
+    [LibraryImport("ole32.dll")]
+    internal static partial void OleUninitialize();
 
     [LibraryImport("combase.dll")]
     internal static partial int CoIncrementMTAUsage(out IntPtr pCookie);

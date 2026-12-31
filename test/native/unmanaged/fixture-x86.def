@@ -1,2 +1,3 @@
 EXPORTS
 fixture_add_stdcall=_fixture_add_stdcall@8
+fixture_mul_stdcall=_fixture_mul_stdcall@8

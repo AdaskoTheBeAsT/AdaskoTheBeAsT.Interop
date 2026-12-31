@@ -353,7 +353,7 @@ public sealed class ExecutionHealthChecksTest
 
     private static Task CancelAsync(CancellationTokenSource cts)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return cts.CancelAsync();
 #else
         cts.Cancel();

@@ -125,7 +125,7 @@ public sealed class ExecutionDiagnostics : IDisposable
 
     internal void RegisterWorker(ExecutionWorkerRegistration registration)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(registration);
 #else
         if (registration is null)

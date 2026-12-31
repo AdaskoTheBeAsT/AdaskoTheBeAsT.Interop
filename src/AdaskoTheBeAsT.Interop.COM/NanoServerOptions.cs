@@ -176,6 +176,19 @@ public static class NanoServerOptions
     }
 
     /// <summary>
+    /// Gets a value indicating whether the current Windows host lacks <c>win32u.dll</c> (Windows Nano Server).
+    /// Returns <see langword="false"/> on non-Windows platforms.
+    /// </summary>
+    public static bool IsNanoServerHost
+    {
+        get
+        {
+            EnsureInitialized(waitForHostThread: false);
+            return NanoServerStaShim.IsNanoServer;
+        }
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the library's in-process STA and message-queue shim is currently installed.
     /// </summary>
     public static bool IsInProcessStaShimActive
@@ -231,6 +244,44 @@ public static class NanoServerOptions
         EnsureInitialized(waitForHostThread: true);
         lock (SyncRoot)
         {
+            NanoServerOle2Shim.RefreshState();
+            NanoServerDispenserManager.RefreshState();
+            Volatile.Write(ref _preparedState, 1);
+        }
+    }
+
+    /// <summary>
+    /// Idempotently enables optional Nano Server compatibility shims (Legacy OLE2 and/or
+    /// <c>CLSID_DispenserManager</c> fallback) and prepares the process startup state in a single
+    /// thread-safe call. Enabling flags is monotonic: passing <see langword="false"/> preserves any
+    /// shim already enabled earlier in the process.
+    /// </summary>
+    /// <param name="enableLegacyOle2Shim">When <see langword="true"/>, enables <see cref="EnableLegacyOle2Shim"/> before preparing.</param>
+    /// <param name="enableDispenserManagerFallback">When <see langword="true"/>, enables <see cref="EnableDispenserManagerFallback"/> before preparing.</param>
+    public static void PrepareProcess(
+        bool enableLegacyOle2Shim,
+        bool enableDispenserManagerFallback = false)
+    {
+        if (Volatile.Read(ref _preparedState) != 0
+            && (!enableLegacyOle2Shim || ReadEnableLegacyOle2ShimRaw())
+            && (!enableDispenserManagerFallback || ReadEnableDispenserManagerFallbackRaw()))
+        {
+            return;
+        }
+
+        EnsureInitialized(waitForHostThread: true);
+        lock (SyncRoot)
+        {
+            if (enableLegacyOle2Shim)
+            {
+                Volatile.Write(ref _enableLegacyOle2Shim, 1);
+            }
+
+            if (enableDispenserManagerFallback)
+            {
+                Volatile.Write(ref _enableDispenserManagerFallback, 1);
+            }
+
             NanoServerOle2Shim.RefreshState();
             NanoServerDispenserManager.RefreshState();
             Volatile.Write(ref _preparedState, 1);

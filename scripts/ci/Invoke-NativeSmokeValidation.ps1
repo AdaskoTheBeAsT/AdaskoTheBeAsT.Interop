@@ -53,16 +53,29 @@ $tempPublishRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("interop-natives
 New-Item -ItemType Directory -Force -Path $tempPublishRoot | Out-Null
 
 try {
+    function Assert-NoGeneratorOrRoslynAssemblies {
+        param([Parameter(Mandatory)][string] $OutputDir, [Parameter(Mandatory)][string] $Label)
+        $leaked = @(Get-ChildItem -LiteralPath $OutputDir -Recurse -File | Where-Object {
+            $_.Name -like 'Microsoft.CodeAnalysis*' -or $_.Name -like 'AdaskoTheBeAsT.Interop.Unmanaged.Generators*'
+        })
+        if ($leaked.Count -gt 0) {
+            throw "[$Label] Generator or Roslyn assemblies leaked into deployed output: $(($leaked | ForEach-Object { $_.Name }) -join ', ')"
+        }
+    }
+
     Write-Host "=== NativeSmoke Release ($rid) ==="
     & dotnet build $smokeProject -c $Configuration
     if ($LASTEXITCODE -ne 0) { throw "NativeSmoke Release build failed (exit $LASTEXITCODE)." }
-    $releaseExe = Join-Path $repoRoot "samples/NativeSmoke/bin/$Configuration/net11.0/$exeName"
+    $releaseDir = Join-Path $repoRoot "samples/NativeSmoke/bin/$Configuration/net11.0"
+    Assert-NoGeneratorOrRoslynAssemblies -OutputDir $releaseDir -Label 'Release'
+    $releaseExe = Join-Path $releaseDir $exeName
     & $runSmoke -Executable $releaseExe -Library $fixturePath
 
     Write-Host "=== NativeSmoke Trimmed ($rid) ==="
     $trimmedDir = Join-Path $tempPublishRoot 'trimmed'
     & dotnet publish $smokeProject -c $Configuration -r $rid --self-contained true -p:SmokePublishMode=Trimmed -o $trimmedDir
     if ($LASTEXITCODE -ne 0) { throw "NativeSmoke Trimmed publish failed (exit $LASTEXITCODE)." }
+    Assert-NoGeneratorOrRoslynAssemblies -OutputDir $trimmedDir -Label 'Trimmed'
     & $runSmoke -Executable (Join-Path $trimmedDir $exeName) -Library $fixturePath
 
     if (-not $SkipAot) {
@@ -70,6 +83,7 @@ try {
         $aotDir = Join-Path $tempPublishRoot 'aot'
         & dotnet publish $smokeProject -c $Configuration -r $rid --self-contained true -p:SmokePublishMode=Aot -o $aotDir
         if ($LASTEXITCODE -ne 0) { throw "NativeSmoke NativeAOT publish failed (exit $LASTEXITCODE)." }
+        Assert-NoGeneratorOrRoslynAssemblies -OutputDir $aotDir -Label 'NativeAOT'
         & $runSmoke -Executable (Join-Path $aotDir $exeName) -Library $fixturePath
     }
 }

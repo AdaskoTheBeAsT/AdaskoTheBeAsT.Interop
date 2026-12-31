@@ -9,7 +9,7 @@ namespace AdaskoTheBeAsT.Interop.Execution;
 /// <see cref="SchedulingStrategy"/> selects which worker receives each submission.
 /// </summary>
 /// <typeparam name="TSession">The session type exposed to submitted work items.</typeparam>
-public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSession>
+public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSession>, IExecutionReentrancyGuard
     where TSession : class
 {
     private static readonly string TypeName = typeof(ExecutionWorkerPool<TSession>).Name;
@@ -19,6 +19,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
     private readonly IReadOnlyList<IExecutionWorker<TSession>> _workerView;
     private readonly IWorkerScheduler<TSession> _scheduler;
     private readonly ExecutionWorkerPoolOptions _options;
+    private readonly BeforeThreadStartGate? _beforeThreadStartGate;
     private readonly TimeSpan _disposeTimeout;
 
     // _disposeLock guards the single-shot initialisation of _disposeTask. The shared-task
@@ -123,7 +124,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
         ExecutionWorkerPoolOptions options,
         IWorkerScheduler<TSession>? scheduler)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(sessionFactoryFactory);
 #else
         if (sessionFactoryFactory is null)
@@ -136,7 +137,10 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
         _options = options.Snapshot();
         _options.Validate();
         _scheduler = scheduler ?? ResolveBuiltInScheduler(_options.SchedulingStrategy);
-        _workers = CreateWorkers(sessionFactoryFactory, _options);
+        _beforeThreadStartGate = _options.BeforeThreadStart is null
+            ? null
+            : new BeforeThreadStartGate(_options.BeforeThreadStart);
+        _workers = CreateWorkers(sessionFactoryFactory, _options, _beforeThreadStartGate);
 
         // Membership is never mutated after construction, so concurrent dispatches only read it.
         _workerMembership = [.. _workers];
@@ -205,7 +209,46 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
     /// <inheritdoc />
     public string? Name => _options.Name;
 
-    private bool IsCurrentThread => _workers.Any(static worker => worker.IsCurrentThread);
+    /// <summary>
+    /// Gets a value indicating whether the calling thread is one of this pool's dedicated execution threads.
+    /// </summary>
+    public bool IsCurrentThread
+    {
+        get
+        {
+            foreach (var worker in _workers)
+            {
+                if (worker.IsCurrentThread)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public bool IsReentrantThread
+    {
+        get
+        {
+            if (_beforeThreadStartGate?.IsCurrentThread == true)
+            {
+                return true;
+            }
+
+            foreach (var worker in _workers)
+            {
+                if (worker.IsReentrantThread)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <inheritdoc />
     public ExecutionWorkerPoolSnapshot GetSnapshot()
@@ -223,6 +266,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
     /// <inheritdoc />
     public void Initialize()
     {
+        ThrowIfReentrant();
         ThrowIfDisposed();
 
         try
@@ -247,31 +291,10 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
     }
 
     /// <inheritdoc />
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        ThrowIfDisposed();
-        cancellationToken.ThrowIfCancellationRequested();
-
-        try
-        {
-            var startupTasks = StartAllWorkers(CancellationToken.None);
-
-            // Parallel startup: each worker's CreateSession runs on its own dedicated thread
-            // concurrently, so overall pool init time is O(max(CreateSession)) instead of
-            // O(sum(CreateSession)) as the sequential foreach+await pattern would give.
-            await ExecutionHelpers.WaitForStartupAsync(
-                Task.WhenAll(startupTasks), cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // One caller abandoning startup must not stop other callers' workers.
-            throw;
-        }
-        catch
-        {
-            _ = EnsureDisposeStartedAsync();
-            throw;
-        }
+        ThrowIfReentrant();
+        return InitializeCoreAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -342,17 +365,37 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
         return SelectWorker().ExecuteValueAsync(action, options, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task ShutdownAsync(
+        ExecutionShutdownMode? shutdownMode = null,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfReentrant();
+        if (shutdownMode.HasValue)
+        {
+            ExecutionHelpers.ValidateShutdownMode(shutdownMode.Value, nameof(shutdownMode));
+        }
+
+        var exit = EnsureDisposeStartedAsync(shutdownMode);
+        return IsCurrentThread
+            ? Task.CompletedTask
+            : ExecutionHelpers.WaitForCompletionAsync(exit, cancellationToken);
+    }
+
     /// <summary>
     /// Asynchronously disposes every worker in parallel. Idempotent; every call awaits the
     /// same in-flight drain created on the first invocation (via <see cref="Dispose"/> or
     /// <see cref="DisposeAsync"/>), so callers are guaranteed to observe drain completion —
     /// including the case where a prior synchronous <see cref="Dispose"/> returned early on
     /// <see cref="ExecutionWorkerPoolOptions.DisposeTimeout"/>.
-    /// A call from any owned worker only requests shutdown to avoid a self-wait.
+    /// A call from any owned worker only requests shutdown when
+    /// <see cref="ExecutionWorkerPoolOptions.RejectReentrantCalls"/> is <see langword="false"/>
+    /// to avoid a self-wait.
     /// </summary>
     /// <returns>A <see cref="ValueTask"/> that completes once every worker thread exits.</returns>
     public ValueTask DisposeAsync()
     {
+        ThrowIfReentrant();
         var exit = EnsureDisposeStartedAsync();
         return IsCurrentThread ? default : new ValueTask(exit);
     }
@@ -366,6 +409,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
     /// </summary>
     public void Dispose()
     {
+        ThrowIfReentrant();
         var disposeTask = EnsureDisposeStartedAsync();
         if (IsCurrentThread)
         {
@@ -426,7 +470,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
     private static Func<int, IExecutionSessionFactory<TSession>> CreateSharedFactoryProvider(
         IExecutionSessionFactory<TSession> sessionFactory)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(sessionFactory);
 #else
         if (sessionFactory is null)
@@ -441,13 +485,14 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
 
     private static ExecutionWorker<TSession>[] CreateWorkers(
         Func<int, IExecutionSessionFactory<TSession>> sessionFactoryFactory,
-        ExecutionWorkerPoolOptions options)
+        ExecutionWorkerPoolOptions options,
+        BeforeThreadStartGate? beforeThreadStartGate)
     {
         var factoryProvider = sessionFactoryFactory;
         var workers = new ExecutionWorker<TSession>[options.WorkerCount];
-        Action? beforeThreadStart = options.BeforeThreadStart is null
+        Action? beforeThreadStart = beforeThreadStartGate is null
             ? null
-            : new BeforeThreadStartGate(options.BeforeThreadStart).EnsureExecuted;
+            : beforeThreadStartGate.EnsureExecuted;
 
         var created = 0;
         try
@@ -474,6 +519,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
                     CreateWorkerThreadScope = options.CreateWorkerThreadScope is { } createScope
                         ? () => createScope(workerIndex)
                         : null,
+                    RejectReentrantCalls = options.RejectReentrantCalls,
                 };
                 workers[workerIndex] = new ExecutionWorker<TSession>(
                     sessionFactory,
@@ -514,7 +560,34 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
         };
     }
 
-    private Task EnsureDisposeStartedAsync()
+    private async Task InitializeCoreAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var startupTasks = StartAllWorkers(CancellationToken.None);
+
+            // Parallel startup: each worker's CreateSession runs on its own dedicated thread
+            // concurrently, so overall pool init time is O(max(CreateSession)) instead of
+            // O(sum(CreateSession)) as the sequential foreach+await pattern would give.
+            await ExecutionHelpers.WaitForStartupAsync(
+                Task.WhenAll(startupTasks), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // One caller abandoning startup must not stop other callers' workers.
+            throw;
+        }
+        catch
+        {
+            _ = EnsureDisposeStartedAsync();
+            throw;
+        }
+    }
+
+    private Task EnsureDisposeStartedAsync(ExecutionShutdownMode? shutdownMode = null)
     {
         var existing = Volatile.Read(ref _disposeTask);
         if (existing is not null)
@@ -531,7 +604,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
                 // / submission-path checks immediately start rejecting new work, even before
                 // the first await inside DisposeCoreAsync runs.
                 Volatile.Write(ref _disposeState, 1);
-                existing = DisposeCoreAsync();
+                existing = DisposeCoreAsync(shutdownMode);
                 Volatile.Write(ref _disposeTask, existing);
             }
         }
@@ -539,7 +612,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
         return existing;
     }
 
-    private Task DisposeCoreAsync()
+    private Task DisposeCoreAsync(ExecutionShutdownMode? shutdownMode)
     {
         // Dispose workers in parallel: each worker's DisposeAsync completes independently
         // once its dedicated thread finishes draining. Returning Task.WhenAll directly
@@ -553,7 +626,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
 
             // Keep forwarding terminal teardown failures, including notifications
             // that are still queued when the worker exit task completes.
-            disposeTasks[workerIndex] = worker.RequestStopAsync();
+            disposeTasks[workerIndex] = worker.RequestStopAsync(shutdownMode);
         }
 
         return Task.WhenAll(disposeTasks);
@@ -572,6 +645,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
 
     private ExecutionWorker<TSession> SelectWorker()
     {
+        ThrowIfReentrant();
         ThrowIfDisposed();
 
         var selected = _scheduler.SelectWorker(_workerView)
@@ -582,6 +656,15 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
         }
 
         throw new InvalidOperationException("The worker scheduler returned a worker that is not owned by this pool.");
+    }
+
+    private void ThrowIfReentrant()
+    {
+        if (_options.RejectReentrantCalls && IsReentrantThread)
+        {
+            throw new InvalidOperationException(
+                "Reentrant calls to the execution worker pool from an owned worker thread or startup hook are not allowed.");
+        }
     }
 
     private void ThrowIfDisposed()
@@ -624,8 +707,11 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
 #else
         private readonly object _gate = new();
 #endif
+        private Thread? _startupCallerThread;
         private ExceptionDispatchInfo? _failure;
         private bool _completed;
+
+        public bool IsCurrentThread => ReferenceEquals(Volatile.Read(ref _startupCallerThread), Thread.CurrentThread);
 
         public void EnsureExecuted()
         {
@@ -637,6 +723,7 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
                     return;
                 }
 
+                Volatile.Write(ref _startupCallerThread, Thread.CurrentThread);
                 try
                 {
                     _callback();
@@ -647,6 +734,10 @@ public sealed class ExecutionWorkerPool<TSession> : IExecutionWorkerPool<TSessio
                     _failure = ExceptionDispatchInfo.Capture(exception);
                     _completed = true;
                     throw;
+                }
+                finally
+                {
+                    Volatile.Write(ref _startupCallerThread, value: null);
                 }
             }
         }

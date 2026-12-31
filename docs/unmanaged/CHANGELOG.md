@@ -6,6 +6,39 @@ NuGet publication dates.
 
 See the [migration guide](MIGRATION.md) for upgrade steps.
 
+## [6.0.0]
+
+### Added
+
+- **Cross-platform native library probing and atomic load-and-bind:**
+  - `NativeLibraryPathResolver` and `NativeLibraryPathResolutionOptions` for cross-platform filename formatting, Linux musl detection, RID + fallback `runtimes/<rid>/native` probing, configured path/directory overrides, and extra probe directories.
+  - `UnmanagedLibrary.LoadAndBind<TBinding>` overloads that dispose the loaded `UnmanagedLibrary` if the export-binding delegate throws.
+- **Zero-allocation execution guard frame:**
+  - `NativeExecutionFrame` (`ref struct`) and `NativeExecutionGuard.EnterFrame(...)` for stack-bound, zero-allocation floating-point and thread-error-mode hygiene, with `default` acting as an inactive no-op frame for conditional guarding.
+- **Shared native memory contracts ([ADR 0011](adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md)):**
+  - `NativeUtf8View` (`readonly ref struct` whose `Equals`/`==`/`!=` distinguish `IsNull` from non-null empty buffers while `SequenceEqual` compares byte content only, with `FromNullTerminated`, `AsReadOnlySpan`, `ToStringUtf8`, `ToArray`, and `CopyTo`).
+  - `NativeUtf8Input` (including `ValidateNoEmbeddedNull`), `NativeUtf8Callback<TResult>`, `NativeUtf8Action`, and `NativeUtf8Scope` (`net10.0+`) for scoped NUL-terminated UTF-8 encoding and bounded decoding.
+  - `NativeMemoryValidation` explicit pointer, buffer length, and bounded NUL-termination guards.
+  - `DependentSafeHandle` guaranteeing child-before-parent safe release ordering for `SafeHandle` and `IDisposable` parents.
+  - Hardened `UnmanagedScratchBuffer` pointer leases (`UnmanagedScratchBufferLeaseState`) and `AllocateCopy` byte-copy helpers.
+- **Reverse-interop callback lifecycle contracts ([ADR 0011](adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md)):**
+  - `NativeCallbackExceptionBoundary` for capturing managed exceptions before unwinding across native frames.
+  - `NativeCallbackStateSlot<TState>` and `NativeCallbackStateScope<TState>` for `[ThreadStatic]` nested reentrant callback state.
+  - `NativeCallbackToken`, `NativeCallbackTokenSlot<TState>`, `NativeCallbackTokenTable<TState>`, and `NativeCallbackLease<TState>` for generation-guarded `void*` user-data token registration and safe unregistration during in-flight callbacks.
+  - `NativeCallbackShutdownCoordinator`, `NativeShutdownState`, `NativeShutdownResult`, `NativeCallbackActivityKind`, and `NativeCallbackActivityScope` for ordered drain/stop/destroy callback quiescence.
+- **Instance-bound native API source generator and diagnostics ([ADR 0012](adr/0012-instance-bound-native-api-source-generator.md)):**
+  - Public `[NativeApi]` (`NativeApiAttribute`) and `[NativeExport]` (`NativeExportAttribute`) attributes in `AdaskoTheBeAsT.Interop.Unmanaged`.
+  - New standalone development-only Roslyn package `AdaskoTheBeAsT.Interop.Unmanaged.Generators` (`netstandard2.0`, `analyzers/dotnet/cs/`, zero runtime dependencies, zero deployed Roslyn assemblies) emitting cached `delegate* unmanaged[Cdecl|Stdcall]` fields on modern .NET, concrete `[UnmanagedFunctionPointer]` delegate fallback on `.NET Framework`, `Has<Method>` capability properties for optional exports, non-colliding constructors (`InitializeNativeExports`), and compile-time raw-ABI diagnostics `ATI0001`–`ATI0005`, `ATI0012`, and `ATI0015`–`ATI0019` (including PE metadata `TypeAttributes.LayoutMask` verification for external structs).
+- **Process-global runtime ownership, rollback cleanup, pinned libraries, scoped string/BSTR helpers, and extended `[NativeApi]` generation ([ADR 0015](adr/0015-runtime-ownership-cleanup-pinned-libraries-and-extended-native-api-generation.md)):**
+  - `NativeRuntimeOwnership` (`Acquire`, `TryAcquire`, `AcquireLease`, `IsOwnedBy`, `Release`, `Poison`) and `NativeRuntimeOwnershipLease` for single-owner process-global native runtimes with permanent poison semantics.
+  - `NativeCleanup` (`Attempt`, `ThrowIfFailed`) for deterministic multi-step rollback and teardown exception aggregation without masking primary causes.
+  - `ProcessPinnedLibrary<TBinding>` and `ProcessPinnedLibrary` for single-path, thread-safe, process-lifetime native library binding backed by `UnmanagedLibrary.LoadAndBind`.
+  - `NativeUtf8Input.WriteNullTerminated(string, byte*, int)` and 2-string `NativeUtf8Input.InvokeWithNullTerminated` (`NativeUtf8PairCallback<TState, TResult>`, `NativeUtf8PairAction<TState>`); scoped `NativeByteString.InvokeWithNullTerminatedAscii`, `InvokeWithNullTerminatedLatin1`, and zero-allocation pinned `InvokeWithNullTerminatedUtf16`; and `ScopedBStr` (`FromManaged`, `Attach`, `ToManagedString`, `Detach`, `Dispose`).
+  - Extended `[NativeApi]` / `[NativeExport]` attributes and `AdaskoTheBeAsT.Interop.Unmanaged.Generators` with blittable `ref`/`out`/`in`/`ref readonly` parameters, `SetLastError` capture on `[NativeApi]` and `[NativeExport]`, parameterless `[NativeExport]` defaulting to method name + `AlternateNames` fallback chains, and opt-in `[NativeUtf8]` (`NativeUtf8Attribute`) on by-value `string`/`string?` parameters.
+- **Native fixture & validation coverage:**
+  - Extended `test/native/unmanaged/` (`fixture.c` + `fixture_alt.c`) with ABI `sizeof`/`offsetof` probes, allocation-accounting failure-injection hooks, delayed native callback threads, and two-module optional-export probes verified on both x64 and real Win32 x86 processes.
+  - Updated `samples/NativeSmoke` (Release, Trimmed, NativeAOT) and added `scripts/ci/Test-PackedGeneratorConsumer.ps1` to validate packed NuGet consumption and zero deployed Roslyn/generator assemblies.
+
 ## [5.1.0]
 
 Adds per-slot generations to worker leases and required typed native export lookup.
@@ -88,14 +121,14 @@ Adds per-slot generations to worker leases and required typed native export look
   `samples/NativeSmoke`, `benchmarks/CallbackBenchmarks`, and documentation with
   the five `5.0.0` target frameworks (`net11.0`, `net10.0`, `net481`, `net48`,
   `net472`) and .NET SDK `11.0.100`.
-- Add [ADR 0002](docs/adr/0002-net11-upgrade-and-target-framework-lifecycle.md),
-  [ADR 0003](docs/adr/0003-verified-pe-image-editor.md),
-  [ADR 0004](docs/adr/0004-isolated-native-library-sets-and-directory-leases.md),
-  [ADR 0005](docs/adr/0005-native-execution-guards-and-export-ergonomics.md),
-  [ADR 0006](docs/adr/0006-pe-export-rewrites-import-compaction-and-string-patches.md),
-  [ADR 0007](docs/adr/0007-loaded-module-iat-redirection-and-provenance.md),
-  [ADR 0008](docs/adr/0008-companion-staging-path-guards-and-process-lifetime-pinning.md),
-  and [ADR 0009](docs/adr/0009-worker-slot-leasing-native-byte-strings-and-pinned-caches.md)
+- Add [ADR 0002](adr/0002-net11-upgrade-and-target-framework-lifecycle.md),
+  [ADR 0003](adr/0003-verified-pe-image-editor.md),
+  [ADR 0004](adr/0004-isolated-native-library-sets-and-directory-leases.md),
+  [ADR 0005](adr/0005-native-execution-guards-and-export-ergonomics.md),
+  [ADR 0006](adr/0006-pe-export-rewrites-import-compaction-and-string-patches.md),
+  [ADR 0007](adr/0007-loaded-module-iat-redirection-and-provenance.md),
+  [ADR 0008](adr/0008-companion-staging-path-guards-and-process-lifetime-pinning.md),
+  and [ADR 0009](adr/0009-worker-slot-leasing-native-byte-strings-and-pinned-caches.md)
   documenting the `5.0.0` architecture decisions.
 
 ## [4.0.1] - 2026-10-25
@@ -112,7 +145,7 @@ Adds per-slot generations to worker leases and required typed native export look
 - Update `global.json` to .NET SDK `10.0.402` and upgrade build analyzers (`StyleCop.Analyzers 1.3.151-beta`, `SonarAnalyzer.CSharp 10.35.0.4138`, `Meziantou.Analyzer 3.0.316`, `AdaskoTheBeAsT.CodeCracker.CSharp 1.1.0.270`, `Microsoft.CodeAnalysis.NetAnalyzers 10.0.402`, `Microsoft.VisualStudio.Threading.Analyzers 18.12.1`, `Roslynator.* 5.0.1`) and unit-test packages (`Microsoft.NET.Test.Sdk 18.11.0`, `Microsoft.Testing.Extensions.GitHubActionsReport 2.5.1`, `Moq 4.21.0`, `xunit.v3 4.0.2`, `xunit.analyzers 2.2.0`, `xunit.runner.visualstudio 4.0.1`).
 - Preserve explicit `IntPtr` and `UIntPtr` types across interop declarations with `#pragma warning disable SA1121` and add targeted `CC0022` suppressions in disposal unit tests.
 - Expand unit tests for `PinConcreteDelegate` abstract delegate validation and collectible `AssemblyLoadContext` callbacks using a collectible struct parameter.
-- Add [ADR 0001](docs/adr/0001-delegate-pin-constraints-and-analyzer-baseline.md) and update documentation and validation notes.
+- Add [ADR 0001](adr/0001-delegate-pin-constraints-and-analyzer-baseline.md) and update documentation and validation notes.
 
 ## [4.0.0]
 

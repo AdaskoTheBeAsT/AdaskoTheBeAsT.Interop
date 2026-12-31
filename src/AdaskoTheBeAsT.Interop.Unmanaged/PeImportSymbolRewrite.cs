@@ -54,4 +54,25 @@ public sealed class PeImportSymbolRewrite
     /// Gets the replacement ASCII symbol name.
     /// </summary>
     public string ReplacementSymbolName { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether multiple ordinary <c>IMAGE_IMPORT_DESCRIPTOR</c> entries matching
+    /// <see cref="ModuleName"/> (such as per-unit descriptors emitted by Borland Delphi linkers) are searched.
+    /// Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool AllowDuplicateModuleDescriptors { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="OriginalSymbolName"/> may be rewritten onto a
+    /// <see cref="ReplacementSymbolName"/> that already appears in the same module's import table
+    /// (for example, collapsing unused GUI/INI imports onto an existing system export for Nano Server).
+    /// Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool AllowDuplicateTargetSymbol { get; init; }
+
+    /// <summary>
+    /// Gets an optional expected <c>IMAGE_IMPORT_BY_NAME.Hint</c> value verified against the unpatched symbol entry
+    /// before applying the rewrite. Defaults to <see langword="null"/>.
+    /// </summary>
+    public ushort? ExpectedHint { get; init; }
 }

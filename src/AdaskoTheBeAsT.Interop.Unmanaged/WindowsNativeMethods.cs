@@ -13,7 +13,7 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 [ExcludeFromCodeCoverage]
 internal static class WindowsNativeMethods
 {
-    internal const uint GetModuleHandleExFlagUnchangedRefcount = 0x00000002;
+    internal const uint GetModuleHandleExFlagNone = 0x00000000;
     internal const uint GetModuleHandleExFlagFromAddress = 0x00000004;
     internal const uint CodePageAcp = 0;
     internal const uint CodePageUtf8 = 65001;

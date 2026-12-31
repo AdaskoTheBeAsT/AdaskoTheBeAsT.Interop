@@ -259,12 +259,15 @@ public static class PeImportDiagnostics
         LoadLibraryFlags loadFlags,
         List<IntPtr> ownedHandles)
     {
+        // Increment the loader refcount (dwFlags = 0) and release via ownedHandles so a concurrent
+        // FreeLibrary on another thread cannot unmap the module before GetProcAddress completes.
         if (WindowsNativeMethods.GetModuleHandleExByNameW(
-                WindowsNativeMethods.GetModuleHandleExFlagUnchangedRefcount,
+                WindowsNativeMethods.GetModuleHandleExFlagNone,
                 moduleName,
                 out var existingHandle)
             && existingHandle != IntPtr.Zero)
         {
+            ownedHandles.Add(existingHandle);
             return (existingHandle, 0);
         }
 

@@ -23,7 +23,7 @@ public class PinnedLibraryCacheAndScratchBufferTests
 
         var invocationCount = 0;
         var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim(initialState: false);
         var results = new DummyHandles[16];
 
         var tasks = new Task[16];
@@ -31,7 +31,7 @@ public class PinnedLibraryCacheAndScratchBufferTests
         {
             var idx = i;
             var keyVariant = (idx & 1) == 0 ? "Worker-A" : "worker-a";
-            tasks[idx] = Task.Run(
+            tasks[idx] = Task.Factory.StartNew(
                 () =>
                 {
                     results[idx] = cache.GetOrLoad(
@@ -39,18 +39,25 @@ public class PinnedLibraryCacheAndScratchBufferTests
                         k =>
                         {
                             Interlocked.Increment(ref invocationCount);
-                            entered.TrySetResult(true);
-#pragma warning disable VSTHRD002
-                            release.Task.GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+                            _ = entered.TrySetResult(result: true);
+                            release.Wait(ct);
                             return new DummyHandles(k);
                         });
                 },
-                ct);
+                ct,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
         }
 
-        await entered.Task;
-        release.TrySetResult(true);
+        try
+        {
+            (await entered.Task).Should().BeTrue();
+        }
+        finally
+        {
+            release.Set();
+        }
+
         await Task.WhenAll(tasks);
 
         invocationCount.Should().Be(1);

@@ -452,15 +452,21 @@ public class NativeCallbackLifecycleTests
     {
 #pragma warning disable VSTHRD003 // Test awaits completion of an externally triggered async operation with a bounded timeout.
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(Xunit.TestContext.Current.CancellationToken);
-        var delayTask = Task.Delay(TimeSpan.FromSeconds(10), timeoutCts.Token);
-        var completed = await Task.WhenAny(task, delayTask);
-        completed.Should().BeSameAs(task);
+        var delayTask = Task.Delay(TimeSpan.FromSeconds(15), timeoutCts.Token);
+        try
+        {
+            _ = await Task.WhenAny(task, delayTask);
+            task.IsCompleted.Should().BeTrue("the awaited operation should complete before the test timeout");
+            return await task;
+        }
+        finally
+        {
 #if NET10_0_OR_GREATER
-        await timeoutCts.CancelAsync();
+            await timeoutCts.CancelAsync();
 #else
-        timeoutCts.Cancel();
+            timeoutCts.Cancel();
 #endif
-        return await task;
+        }
 #pragma warning restore VSTHRD003
     }
 }

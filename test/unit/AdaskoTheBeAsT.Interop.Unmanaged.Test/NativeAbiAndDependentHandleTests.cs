@@ -307,30 +307,52 @@ public class NativeAbiAndDependentHandleTests
         var ct = TestContext.Current.CancellationToken;
 
         using var raced = new UnmanagedScratchBuffer(128, zeroMemory: true);
-        using var leasesAcquired = new CountdownEvent(4);
+        var remainingLeases = 4;
+        var allLeasesAcquired = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowRelease = new ManualResetEventSlim(initialState: false);
         var tasks = new List<Task>(4);
 
         for (var i = 0; i < 4; i++)
         {
             var marker = (byte)(i + 1);
-            tasks.Add(Task.Run(
+            tasks.Add(Task.Factory.StartNew(
                 () =>
                 {
-                    using var lease = raced.AcquirePointerLease();
-                    Marshal.WriteByte(lease.Pointer, marker, marker);
-                    leasesAcquired.Signal();
-                    allowRelease.Wait(ct);
-                    Marshal.ReadByte(lease.Pointer, marker).Should().Be(marker);
+                    try
+                    {
+                        using var lease = raced.AcquirePointerLease();
+                        Marshal.WriteByte(lease.Pointer, marker, marker);
+                        if (Interlocked.Decrement(ref remainingLeases) == 0)
+                        {
+                            _ = allLeasesAcquired.TrySetResult(result: true);
+                        }
+
+                        allowRelease.Wait(ct);
+                        Marshal.ReadByte(lease.Pointer, marker).Should().Be(marker);
+                    }
+                    catch (Exception ex)
+                    {
+                        _ = allLeasesAcquired.TrySetException(ex);
+                        throw;
+                    }
                 },
-                ct));
+                ct,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default));
         }
 
-        leasesAcquired.Wait(ct);
+        try
+        {
+            (await allLeasesAcquired.Task).Should().BeTrue();
 
-        // Dispose owner while 4 leases are active: SafeHandle defers ReleaseHandle until last lease exits
-        raced.Dispose();
-        allowRelease.Set();
+            // Dispose owner while 4 leases are active: SafeHandle defers ReleaseHandle until last lease exits
+            raced.Dispose();
+        }
+        finally
+        {
+            allowRelease.Set();
+        }
+
         await Task.WhenAll(tasks);
 
         Action postDisposeAcquire = () => _ = raced.AcquirePointerLease();

@@ -17,6 +17,7 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged.Test;
 #pragma warning disable IDISP001 // IsolatedLibrarySet owns and disposes all UnmanagedLibrary instances returned by GetLibrary.
 #pragma warning disable IDISP004 // IsolatedLibrarySet retains ownership of module handles returned by GetLibrary.
 
+[Collection(NativeModuleTableTestCollection.Name)]
 [Trait("Category", "Native")]
 public class IsolatedLibrarySetTests
 {
@@ -82,7 +83,12 @@ public class IsolatedLibrarySetTests
         using (var unpatchedSet =
                IsolatedLibrarySet.Create(BuildGraphOptions(fixture.DirectoryPath, isolationRoot, workerIndex: 2)))
         {
-            var queryUnpatched = unpatchedSet.GetLibrary("isoparent")
+            var unpatchedParent = unpatchedSet.GetLibrary("isoparent");
+            var unpatchedDynNamePtr = unpatchedParent
+                .GetUnmanagedFunction<GetPtrFn>("iso_parent_get_dyn_name_ptr")!();
+            Marshal.PtrToStringAnsi(unpatchedDynNamePtr).Should().Be("isoleaf0.dll");
+
+            var queryUnpatched = unpatchedParent
                 .GetUnmanagedFunction<GetPtrFn>("iso_parent_query_loaded_dyn_target")!;
             queryUnpatched().Should().Be(IntPtr.Zero);
         }

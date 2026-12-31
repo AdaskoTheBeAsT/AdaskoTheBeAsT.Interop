@@ -101,11 +101,13 @@ Key declaration rules enforced at compile time:
 | **Booleans** | Explicit integer width: `byte`, `short`, or `int` | `bool` (`ATI0003`) — native widths vary (1-byte `_Bool`/`ByteBool`, 2-byte `VARIANT_BOOL`, 4-byte Win32 `BOOL`/`LongBool`) |
 | **Characters** | `byte` (ASCII/ANSI/UTF-8 code unit), `ushort` (UTF-16 code unit), `uint` (UTF-32) | `char` (`ATI0001`) — avoids implicit ANSI/Unicode marshaling ambiguity |
 | **Enums** | Any `enum` whose underlying type is a supported integer primitive | — |
-| **Pointers & by-ref** | `void*`, `T*` (for supported `T`), `ref`, `out`, `in`, `ref readonly` parameters | `ref` returns (`ATI0001`); `ref`/`out` on `[NativeUtf8]`/`[NativeUtf16]`/`[NativeAnsi]` strings (`ATI0015`) |
-| **Function pointers** | `delegate* unmanaged[Cdecl]<...>` and `delegate* unmanaged[Stdcall]<...>` (or `nint`) | Managed `Delegate` types (`ATI0015`) — pin with `UnmanagedLibrary.PinConcreteDelegate` and pass `nint`, or use `[UnmanagedCallersOnly]` |
-| **Strings (input)** | `[NativeUtf8] string`, `[NativeUtf16] string`, `[NativeAnsi(Strict = ...)] string` (by value only; nullable `string?` forwards `0`) | Bare `string`, `StringBuilder`, `[MarshalAs(UnmanagedType.LPStr)]` (`ATI0015`) |
-| **Structs** | Non-generic, non-empty, non-`ref` structs with `[StructLayout(LayoutKind.Sequential)]` or `[StructLayout(LayoutKind.Explicit)]`, recursively composed of supported fields (including `unsafe fixed` buffers) | `LayoutKind.Auto`, empty structs, generic structs, `ref struct`, structs with reference fields (`string`, arrays, classes), `DateTime`/`TimeSpan`/`ValueTuple` (`ATI0001`, `ATI0004`, `ATI0005`) |
-| **Arrays & handles** | `ref T` / `T*` to first element (`MemoryMarshal.GetReference`), `nint` handles wrapped in `SafeHandle` / `DependentSafeHandle` at the managed boundary | Managed arrays (`byte[]`, `double[]`), `SafeHandle`, `[In]`, `[Out]`, `[MarshalAs]`, `[MarshalUsing]` (`ATI0015`) |
+| **Pointers & by-ref** | `void*`, `T*` (for supported `T`), `ref`, `out`, `in`, `ref readonly` parameters | `ref` returns (`ATI0001`); `ref`/`out`/`in` on `[NativeUtf8]`/`[NativeUtf16]`/`[NativeAnsi]` strings (`ATI0017`) |
+| **Function pointers** | `delegate* unmanaged[Cdecl]<...>` and `delegate* unmanaged[Stdcall]<...>` (by-value / pointer params only; or `nint`) | Managed `Delegate` types (`ATI0015`); `ref`/`out` parameters inside `delegate*` (`ATI0001`) — pin with `UnmanagedLibrary.PinConcreteDelegate` and pass `nint`, or use `[UnmanagedCallersOnly]` |
+| **Strings (input)** | `[NativeUtf8] string`, `[NativeUtf16] string`, `[NativeAnsi(Strict = ...)] string` (by value only; nullable `string?` forwards `0`) | Bare `string`, `StringBuilder`, `[MarshalAs(UnmanagedType.LPStr)]` (`ATI0015`); conflicting or non-by-value string attributes (`ATI0017`) |
+| **Structs & `Guid`** | `System.Guid` and non-generic, non-empty, non-`ref` structs with `[StructLayout(LayoutKind.Sequential)]` or `[StructLayout(LayoutKind.Explicit)]`, recursively composed of supported fields (including `unsafe fixed` buffers) | `LayoutKind.Auto`, empty structs, generic structs, `ref struct`, `Nullable<T>`, `Span<T>`, `ReadOnlySpan<T>`, structs with reference fields (`string`, arrays, classes), `DateTime`/`TimeSpan`/`ValueTuple` (`ATI0001`, `ATI0004`, `ATI0005`) |
+| **Arrays & handles** | `ref T` / `T*` to first element (`MemoryMarshal.GetReference`), `nint` handles wrapped in `SafeHandle` / `DependentSafeHandle` at the managed boundary | Managed arrays (`byte[]`, `double[]`), `SafeHandle`, `CriticalHandle`, `HandleRef`, `[In]`, `[Out]`, `[MarshalAs]`, `[MarshalUsing]` (`ATI0015`) |
+
+> **Need complete copy-paste samples for every string encoding and every native type?** See the dedicated [String & Native Type Mapping Cookbook](type-mapping-samples.md) covering UTF-8, UTF-16, Windows ANSI (`CP_ACP`), ASCII, Latin-1, Delphi `ShortString`, Fortran `CHARACTER*N`, COM `BSTR` / ANSI `BSTR`, `VARIANT` / `SAFEARRAY`, primitives, `CLong`, booleans, `Guid`, structs/unions, arrays, `DependentSafeHandle`, and zero-alloc callbacks.
 
 ---
 
@@ -273,7 +275,7 @@ using (NativeExecutionGuard.EnterFrame())
     api.Convert(converter);
 }
 
-stateLease.State.Boundary.ThrowIfCaptured();
+stateLease.State.Boundary.ThrowIfFaulted();
 ```
 
 4. **Read bounded C output buffers safely:** When a C API writes into a caller-provided fixed buffer (`byte* value, int valueSize`), decode with `NativeUtf8View.FromNullTerminated((nint)buffer, bufferLength - 1)` rather than scanning unbounded memory in case native code failed to NUL-terminate on truncation.
@@ -334,16 +336,16 @@ internal sealed partial class ModeBNativeApi
 ```csharp
 var (status, response) = NativeByteString.InvokeWithNullTerminatedAnsi(
     requestText,
-    (api, nativeInputPtr) =>
+    api,
+    static (nativeInputPtr, _, state) =>
     {
         nint inOutPtr = nativeInputPtr;
-        int code = api.Calculate(ref inOutPtr);
+        int code = state.Calculate(ref inOutPtr);
         string text = inOutPtr != 0
             ? NativeByteString.ReadNullTerminatedAnsi(inOutPtr)
             : string.Empty;
         return (code, text);
-    },
-    api);
+    });
 ```
 
 ---
@@ -446,7 +448,7 @@ using (NativeExecutionGuard.EnterFrame())
 ```
 
 If `@N` is larger than `4 * visibleParams`, the extra 4-byte slots are almost always **hidden `int` string-length arguments** for `CHARACTER*N` parameters (placed either right after each `CHARACTER` argument in classic CVF/Intel `STDCALL` or at the end of the parameter list in gfortran/`REFERENCE` ABIs). Declare those `int` length parameters explicitly on `[NativeExport]`.
-2. **Isolate `COMMON` blocks and companion Fortran runtimes (`DFORRT.dll`):** Fortran `COMMON` blocks and `SAVE` variables live in `.data`/`.bss` — two threads calling the same loaded module will corrupt each other's intermediate results! Even worse, copying only the calculation DLL still shares the Fortran runtime DLL (`DFORRT.dll`, which holds Fortran I/O unit tables `UNIT=10`!). Use `IsolatedLibrarySet` to rename and rewrite **both** the calculation DLL and its companion runtime DLL (`RenameForWorker = true`, `RewriteExportModuleName = true`), plus stage adjacent `.ini`/table `CompanionFiles` before `DllMain` runs.
+2. **Isolate `COMMON` blocks and companion Fortran runtimes (`DFORRT.dll`):** Fortran `COMMON` blocks and `SAVE` variables live in `.data`/`.bss` — two threads calling the same loaded module will corrupt each other's intermediate results! Even worse, copying only the calculation DLL still shares the Fortran runtime DLL (`DFORRT.dll`, which holds Fortran I/O unit tables `UNIT=10`!). Use `IsolatedLibrarySet` to rename and rewrite **both** the calculation DLL and its companion runtime DLL (`AlwaysRenameWithWorkerSuffix = true`, `RewriteExportModuleName = true`), plus stage adjacent `.ini`/table `CompanionFiles` before `DllMain` runs.
 3. **Reserve larger dedicated thread stacks (`MaxStackSize`):** Fortran routines frequently allocate large arrays on the call stack, risking `StackOverflowException` on the default 1 MiB Windows thread stack. When hosting inside `ExecutionWorker<TSession>` / `ExecutionWorkerPool<TSession>`, configure `ExecutionWorkerOptions.MaxStackSize` (for example `4 * 1024 * 1024`).
 4. **Always guard with `NativeExecutionGuard.EnterFrame()`:** Fortran runtimes commonly unmask x87 exceptions or leave sticky status bits set after convergence loops.
 
@@ -489,7 +491,7 @@ try
         api.ThrowIfFailed(rc, "yrx_rules_iter");
     }
 
-    context.Boundary.ThrowIfCaptured();
+    context.Boundary.ThrowIfFaulted();
 }
 finally
 {
@@ -532,9 +534,9 @@ Every diagnostic below has default severity **Error** so ABI mistakes fail at co
 | **`ATI0004`** | Nested managed field in raw struct | A struct used in a `[NativeExport]` contains (directly or transitively) a managed reference field (`string`, `byte[]`, `object`, class). | Replace with `unsafe fixed byte _buf[N];` (or `nint` pointer) plus `NativeByteString` accessor properties. |
 | **`ATI0005`** | Unsupported or automatic native layout | A struct lacks explicit `[StructLayout(LayoutKind.Sequential)]` / `[StructLayout(LayoutKind.Explicit)]`, is empty, is generic, or is a `ref struct`. | Add `[StructLayout(LayoutKind.Sequential)]` (with `Pack = 1` for packed records) or `[StructLayout(LayoutKind.Explicit, Size = ...)]` on a non-empty, non-generic struct. |
 | **`ATI0012`** | Same export with conflicting ABI declarations | Two `[NativeExport]` methods in the same `[NativeApi]` class reference the same export name with different calling conventions, return types, or lowered parameter ABIs (for example two different struct types). | Reconcile the signatures, or split conflicting DLL/record layouts into separate `[NativeApi]` classes. |
-| **`ATI0015`** | Raw binding requests automatic marshalling | Bare `string` (without `[NativeUtf8]`/`[NativeUtf16]`/`[NativeAnsi]`), `StringBuilder`, managed array, managed `Delegate`, `SafeHandle`, `[MarshalAs]`, `[In]`, `[Out]`, `[MarshalUsing]`, `[DllImport]`, `[LibraryImport]`, `[PreserveSig]`, or conflicting string attributes. | Use `[NativeUtf8]` / `[NativeUtf16]` / `[NativeAnsi]` for input strings, `ref T` / `T*` for buffers, `nint` for handles/callbacks/BSTRs, and remove all marshaling attributes. |
+| **`ATI0015`** | Raw binding requests automatic marshalling | Bare `string` (without `[NativeUtf8]`/`[NativeUtf16]`/`[NativeAnsi]`), `StringBuilder`, managed array, managed `Delegate`, `SafeHandle`/`CriticalHandle`/`HandleRef`, `[MarshalAs]`, `[In]`, `[Out]`, `[MarshalUsing]`, `[DllImport]`, `[LibraryImport]`, or `[PreserveSig]`. | Use `[NativeUtf8]` / `[NativeUtf16]` / `[NativeAnsi]` for input strings, `ref T` / `T*` for buffers, `nint` for handles/callbacks/BSTRs, and remove all marshaling attributes. |
 | **`ATI0016`** | Invalid `[NativeApi]` type declaration | Class is not `sealed`, not `partial`, is generic, is `file`-scoped, or is nested inside another type. | Declare `[NativeApi]` on a top-level, non-generic `sealed partial class`. |
-| **`ATI0017`** | Invalid `[NativeExport]` method declaration | Method is `static`, generic, not a defining `partial` method, placed outside a `[NativeApi]` class, or has an invalid/empty/NUL export name. | Declare an instance, non-generic `partial` method inside a `[NativeApi]` class with a valid export symbol name. |
+| **`ATI0017`** | Invalid `[NativeExport]` method declaration | Method is `static`, generic, not a defining `partial` method, placed outside a `[NativeApi]` class, has an invalid/empty/NUL export name, combines multiple string attributes, or applies `[NativeUtf8]`/`[NativeUtf16]`/`[NativeAnsi]` to a non-by-value or non-`string` parameter. | Declare an instance, non-generic `partial` method inside a `[NativeApi]` class with a valid export symbol name and at most one native string attribute on a by-value `string` parameter. |
 | **`ATI0018`** | Generated member name collision | Two `Optional = true` overloads share the same C# method name, or a user-declared member collides with generated `Has<Method>` or `InitializeNativeExports`. | Rename one of the optional methods or the colliding member. |
 | **`ATI0019`** | Unsafe code required | Project declaring `[NativeApi]` does not have `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` enabled. | Add `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` to the `.csproj` (required for `delegate* unmanaged[...]` emission). |
 
@@ -542,7 +544,11 @@ Every diagnostic below has default severity **Error** so ABI mistakes fail at co
 
 ## See also
 
+- [String & Native Type Mapping Cookbook](type-mapping-samples.md) — complete copy-paste samples for every string encoding/direction and every raw ABI type category.
+- [Windows Nano Server 2025 Cooperation Guide](../nanoserver.md) — running `[NativeApi]`, isolated native DLLs, STA worker pools, and registration-free COM in Windows Nano Server containers.
 - [Unmanaged Family Guide](README.md) — `UnmanagedLibrary`, `IsolatedLibrarySet`, `PeImageEditor`, `LoadedModuleMemory`, `NativeByteString`, `NativeExecutionGuard`, and callback lifecycle APIs.
 - [ADR 0011: Shared native memory and callback lifecycle contracts](adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md)
 - [ADR 0012: Instance-bound native API source generator and raw-ABI diagnostics](adr/0012-instance-bound-native-api-source-generator.md)
+- [ADR 0015: Runtime ownership, rollback cleanup, pinned libraries, and extended native API generation](adr/0015-runtime-ownership-cleanup-pinned-libraries-and-extended-native-api-generation.md)
+- [AI Coding Assistant Skills](../../.agents/skills/README.md) — reusable `SKILL.md` guides for Factory Droid, Claude Code, Codex, Copilot, and Cursor.
 - [Repository Overview](../../README.md)

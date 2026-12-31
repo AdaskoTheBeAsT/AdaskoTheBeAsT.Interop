@@ -752,7 +752,7 @@ using (var lease = NativeCallbackStatePool<CallbackState>.RentLease(static s => 
     // Pass lease.State via NativeCallbackStateSlot<CallbackState> or a token from NativeCallbackTokenTable<CallbackState>,
     // invoke the native entry point with pin.Ptr, then rethrow any captured managed error after native returns:
     nativeRunWithProgress(pin.Ptr);
-    lease.State.Exceptions.ThrowIfCaptured();
+    lease.State.Exceptions.ThrowIfFaulted();
 }
 
 [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -773,19 +773,12 @@ var options = new IsolatedLibrarySetOptions
     Generation = slotLease.Generation,
     Modules =
     [
-        new IsolatedModuleSpecification
+        new IsolatedModuleSpecification("runtime", "DFORRT.dll")
         {
-            LogicalName = "runtime",
-            SourceFileName = "DFORRT.dll",
-            RenameForWorker = true,
+            AlwaysRenameWithWorkerSuffix = true,
             RewriteExportModuleName = true,
         },
-        new IsolatedModuleSpecification
-        {
-            LogicalName = "engine",
-            SourceFileName = "Engine.dll",
-            Dependencies = ["runtime"],
-        },
+        new IsolatedModuleSpecification("engine", "Engine.dll"),
     ],
 };
 
@@ -795,7 +788,7 @@ var api = new EngineNativeApi(workerSet["engine"]);
 
 Need 4 GiB virtual address space on 64-bit Windows for a 32-bit `win-x86` host without running `editbin.exe`? Add `<EnableLargeAddressAwareAppHost>true</EnableLargeAddressAwareAppHost>` to your `.csproj`.
 
-See [`docs/unmanaged/generators.md`](docs/unmanaged/generators.md) for the full `[NativeApi]` / `[NativeExport]` source generator guide (real-world ABI mapping lessons grouped by **C/C++**, **Delphi/Pascal**, **VB6/PowerBASIC**, **Fortran**, and **Rust C-ABI**, plus the `ATI0001`–`ATI0019` diagnostic cheat sheet) and [`docs/unmanaged/README.md`](docs/unmanaged/README.md) for the complete Unmanaged guide (`PeImageEditor`, `LoadedModuleMemory` IAT redirection, `UnmanagedScratchBuffer`, and `NativeCallbackShutdownCoordinator`).
+See [`docs/unmanaged/generators.md`](docs/unmanaged/generators.md) for the `[NativeApi]` / `[NativeExport]` source generator guide (real-world ABI lessons grouped by **C/C++**, **Delphi/Pascal**, **VB6/PowerBASIC**, **Fortran**, and **Rust C-ABI**, plus `ATI0001`–`ATI0019`), [`docs/unmanaged/type-mapping-samples.md`](docs/unmanaged/type-mapping-samples.md) for copy-paste samples covering **every string encoding/direction** (UTF-8, UTF-16, Windows ANSI `CP_ACP`, ASCII, Latin-1, Delphi `ShortString`, Fortran `CHARACTER*N`, `ScopedBStr`, `ScopedAnsiBStr`, `ComVariantBuffer`, `SafeArrayMarshal`) and **every raw ABI type**, and [`docs/unmanaged/README.md`](docs/unmanaged/README.md) for the complete Unmanaged guide (`PeImageEditor`, `LoadedModuleMemory` IAT redirection, `UnmanagedScratchBuffer`, and `NativeCallbackShutdownCoordinator`).
 
 ---
 
@@ -965,11 +958,17 @@ using (var lease = owner.Acquire())
 }
 ```
 
-### 🐳 Windows Nano Server 2025 containers
+### 🐳 Windows Nano Server 2025 cooperation (all 4 families)
 
-On Windows Nano Server 2025 (`ltsc2025`), `CreateActCtxW` fails (`ERROR_INVALID_FUNCTION`) because `sxs.dll` is omitted, and unshimmed `CoInitializeEx(STA)` fails (`E_NOTIMPL`) because `win32u.dll` is omitted. `AdaskoTheBeAsT.Interop.COM` handles both automatically via manifest-driven `DllGetClassObject` + `CoRegisterClassObject` registration and its W^X STA shim (or coordinates seamlessly with `nanoserver_sta_shim.dll` when present). Call `NanoServerOptions.PrepareProcess()` once at startup before launching concurrent STA worker pools.
+On Windows Nano Server 2025 (`mcr.microsoft.com/windows/nanoserver:ltsc2025`), `CreateActCtxW` fails (`ERROR_INVALID_FUNCTION`) because `sxs.dll` is omitted, unshimmed `CoInitializeEx(STA)` fails (`E_NOTIMPL`) because `win32u.dll` is omitted, and legacy forwarder stubs (`kernel32.dll`, `user32.dll`, `advapi32.dll`, `ole32.dll`) live in `System32\forwarders` (`SysWOW64\forwarders` on x86).
 
-See [`docs/com/README.md`](docs/com/README.md) for `ComClassFactory` (manifest-free instantiation), `ComModuleDiagnostics`, `SafeArrayMarshal` (VB6 1-based / Delphi borrowed arrays), `ComModuleQuirks`, and full Nano Server deployment guidance.
+The four package families cooperate cleanly without cross-package dependencies:
+
+- **COM (`AdaskoTheBeAsT.Interop.COM`):** Automatically detects Nano Server (`NanoServerOptions.IsNanoServerHost`), adds `forwarders` to `PATH`, switches `.manifest` activation to `DllGetClassObject` + apartment-scoped `CoRegisterClassObject`, and coordinates with the OS-level `nanoserver_sta_shim.dll` on [`adaskothebeast/nanoserver`](https://hub.docker.com/r/adaskothebeast/nanoserver) images (or activates its built-in strict-W^X in-process STA/window/OLE2/`CLSID_DispenserManager` shims on stock Microsoft Nano Server images). Call `NanoServerOptions.PrepareProcess(...)` once at startup and `ComStaRuntimeLease.Activate(...)` per worker session.
+- **Execution + Threading (`Execution.Hosting` + `Threading`):** Compose `ExecutionPoolConfiguration.ConfigureStaPool` with `ExecutionStaPoolOptions` (`BeforeThreadStart = NanoServerOptions.PrepareProcess`, `OnWorkerThreadStart = StaWorkerHooks.VerifyNativeStaOnWindows`, `CreateWorkerThreadScope = StaWorkerHooks.EnterOleStaScopeOnWindows`) and `LeasedExecutionSessionFactory<TSession, WorkerSlotLease>`.
+- **Unmanaged (`Unmanaged` + `Unmanaged.Generators`):** Isolate stateful native DLL graphs per worker via `IsolatedLibrarySet` (`RequireAsciiWorkerPaths = true`, `MaxWorkerFilePathLength = 240`), bind exports cleanly with `[NativeApi]`, guard FPU/error-mode state with `NativeExecutionGuard.EnterFrame()`, and enable `<EnableLargeAddressAwareAppHost>true</EnableLargeAddressAwareAppHost>` on `win-x86` containers for 4 GiB virtual address space.
+
+See the dedicated [Windows Nano Server 2025 Cooperation Guide](docs/nanoserver.md) for the complete end-to-end sample, `NanoServerOptions` / `NanoServerDataAccessCompatibility` reference, Dockerfile checklist, and troubleshooting matrix, plus [`docs/com/README.md`](docs/com/README.md) for `ComClassFactory`, `ComModuleDiagnostics`, `SafeArrayMarshal`, `ComVariantBuffer`, and `ComModuleQuirks`.
 
 ---
 
@@ -1043,10 +1042,27 @@ Small, self-contained design decisions taken on this codebase live under [`docs/
 
 ---
 
+## 🤖 AI Coding Assistant Skills
+
+Reusable Agent Skills (`SKILL.md` format compatible with **Factory Droid**, **Claude Code**, **OpenAI Codex**, **GitHub Copilot**, and **Cursor**) live under [`.agents/skills/`](.agents/skills/README.md):
+
+| Skill | Focus |
+| --- | --- |
+| [`interop-native-api-migration`](.agents/skills/interop-native-api-migration/SKILL.md) | Migrating `[DllImport]` / `[LibraryImport]` / delegates to `[NativeApi]` / `[NativeExport]`, mapping every string encoding and every native type (C/C++, Delphi, VB6/PowerBASIC, Fortran, Rust), zero-alloc callbacks, and fixing `ATI0001`–`ATI0019`. |
+| [`interop-nanoserver-com-sta`](.agents/skills/interop-nanoserver-com-sta/SKILL.md) | Hosting registration-free COM, dedicated STA worker pools, and isolated native DLLs on Windows Nano Server 2025 (`ltsc2025`) and `adaskothebeast/nanoserver` (x64 & x86), plus shim configuration and troubleshooting. |
+| [`interop-worker-isolation-and-pools`](.agents/skills/interop-worker-isolation-and-pools/SKILL.md) | Scaling stateful native/COM DLLs across parallel workers with `IsolatedLibrarySet`, `WorkerSlotAllocator`, `PeImageEditor`, `ExecutionWorkerPool<TSession>`, `LeasedExecutionSessionFactory`, `VersionedResourceProvider`, `ExecutionBudgetGate`, and `win-x86` `LargeAddressAware`. |
+
+See [`.agents/skills/README.md`](.agents/skills/README.md) for one-line install and copy instructions per AI tool.
+
+---
+
 ## 📚 Further reading
 
 - 📝 [`CHANGELOG.md`](./CHANGELOG.md) — full release history across consolidated releases.
+- 🐳 [`docs/nanoserver.md`](docs/nanoserver.md) — cross-family Windows Nano Server 2025 cooperation guide (`COM` + `Threading` + `Execution` + `Unmanaged`).
 - 🧩 [`docs/unmanaged/generators.md`](docs/unmanaged/generators.md) — `[NativeApi]` / `[NativeExport]` source generator guide, technology-grouped ABI lessons (C/C++, Delphi/Pascal, VB6/PowerBASIC, Fortran, Rust), and `ATI0001`–`ATI0019` diagnostic cheat sheet.
+- 🔤 [`docs/unmanaged/type-mapping-samples.md`](docs/unmanaged/type-mapping-samples.md) — complete copy-paste cookbook for every string encoding/direction and every native type category.
+- 🤖 [`.agents/skills/README.md`](.agents/skills/README.md) — reusable AI coding assistant skills for native ABI migration, Nano Server COM/STA, and worker isolation.
 - 📄 [`wkhtml.md`](./wkhtml.md) — WkHtml migration notes.
 - 📁 [`docs/adr/`](docs/adr/README.md) — design rationale for architectural decisions.
 

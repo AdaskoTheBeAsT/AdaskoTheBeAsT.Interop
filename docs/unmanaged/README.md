@@ -59,6 +59,8 @@ to distinguish successive uses of a slot, and use
 - [🪝 Callbacks](#callbacks)
 - [⚡ Raw function pointers](#raw-function-pointers)
 - [⚙️ Source generator (`[NativeApi]` / `[NativeExport]`)](generators.md)
+- [🔤 String & native type mapping cookbook](type-mapping-samples.md)
+- [🐳 Windows Nano Server 2025 cooperation](../nanoserver.md)
 - [🧩 Per-worker DLL isolation, companion staging, and PE patching (Windows)](#isolation-and-pe-patching)
 - [🔬 Runtime IAT redirection and verified module memory (Windows)](#loaded-module-memory)
 - [🔢 Worker slots, pinned caches, scratch buffers, and fixed byte strings](#slots-caches-and-byte-strings)
@@ -385,18 +387,13 @@ var options = new IsolatedLibrarySetOptions
     RequireAsciiWorkerPaths = true,
     Modules =
     [
-        new IsolatedModuleSpecification
+        new IsolatedModuleSpecification("runtime", "DFORRT.dll")
         {
-            LogicalName = "runtime",
-            SourceFileName = "DFORRT.dll",
-            RenameForWorker = true,         // -> DFA100.dll (same 10-byte ASCII length, process-unique)
-            RewriteExportModuleName = true, // updates IMAGE_EXPORT_DIRECTORY.Name in the same pass
+            AlwaysRenameWithWorkerSuffix = true, // -> DFA100.dll (same 10-byte ASCII length, process-unique)
+            RewriteExportModuleName = true,      // updates IMAGE_EXPORT_DIRECTORY.Name in the same pass
         },
-        new IsolatedModuleSpecification
+        new IsolatedModuleSpecification("engine", "Engine.dll")
         {
-            LogicalName = "engine",
-            SourceFileName = "Engine.dll",
-            Dependencies = ["runtime"],
             RewriteDelayImports = true,
             ImportModuleRemovals =
             [

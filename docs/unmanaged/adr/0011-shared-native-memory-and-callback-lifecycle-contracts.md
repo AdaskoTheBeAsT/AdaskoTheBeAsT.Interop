@@ -22,7 +22,7 @@ Add zero-dependency shared memory and callback lifecycle contracts directly to `
   - `DependentSafeHandle` (`SafeHandle`-derived base class that calls `DangerousAddRef` on a parent `SafeHandle`, retains a strong reference to an `IDisposable` root, releases the native child resource first, and releases the parent reference in a `finally` block).
   - Hardened `UnmanagedScratchBuffer` pointer leases with explicit `UnmanagedScratchBufferLeaseState` tracking.
 - **Callback lifecycle contracts:**
-  - `NativeCallbackExceptionBoundary` (`Invoke`, `Capture`, `ThrowIfCaptured`, `TryTake`) so reverse-interop callbacks never throw across native frames and record the first failure deterministically.
+  - `NativeCallbackExceptionBoundary` (`Invoke`, `Capture`, `ThrowIfFaulted`, `Reset`) so reverse-interop callbacks never throw across native frames and record the first failure deterministically.
   - `NativeCallbackStateSlot<TState>` and `NativeCallbackStateScope<TState>` for `[ThreadStatic]` nested reentrant callback state restoration.
   - `NativeCallbackToken` (`[StructLayout(LayoutKind.Sequential)]` 64-bit generation-guarded token), `NativeCallbackTokenTable<TState>`, and `NativeCallbackLease<TState>` (`Register`, `TryAcquire`, `TryUnregister`) so stale native tokens cannot reach recycled slots and in-flight leases keep state alive during unregistration.
   - `NativeCallbackShutdownCoordinator` (`NativeShutdownState`, `NativeShutdownResult`, `NativeCallbackActivityKind`, `NativeCallbackActivityScope`) coordinating active callback barriers, ordered drain/stop/destroy steps, and reentry rejection during teardown.

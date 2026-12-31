@@ -1,5 +1,5 @@
 using System;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace AdaskoTheBeAsT.Interop.Threading;
 
 /// <summary>Optional capabilities, without adding required members to existing scheduler implementations.</summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public interface ICooperativeStaTaskScheduler : ISingleThreadedApartmentTaskScheduler

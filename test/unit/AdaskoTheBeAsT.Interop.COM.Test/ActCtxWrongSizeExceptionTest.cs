@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 using System.Runtime.Serialization;
 #endif
 using AwesomeAssertions;
@@ -39,7 +39,7 @@ public class ActCtxWrongSizeExceptionTest
         sut.InnerException.Should().BeSameAs(inner);
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     [Fact]
     public void SerializationConstructorShouldRoundTripMessageAndInnerException()
     {

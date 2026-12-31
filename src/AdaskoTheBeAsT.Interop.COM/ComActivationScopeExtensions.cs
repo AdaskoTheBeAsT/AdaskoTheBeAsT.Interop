@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -12,7 +12,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// Convenience extensions for direct <see cref="ComClassFactory"/> instantiation within an active
 /// <see cref="IComActivationScope"/>.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class ComActivationScopeExtensions
@@ -76,6 +76,93 @@ public static class ComActivationScopeExtensions
                 Exception = ex,
             };
         }
+    }
+
+    /// <summary>
+    /// Instantiates a strongly typed <typeparamref name="TInterface"/> wrapper for <paramref name="clsid"/> from
+    /// <paramref name="scope"/> and throws <see cref="InvalidOperationException"/> if creation fails.
+    /// </summary>
+    /// <typeparam name="TInterface">Managed COM interface or coclass wrapper type.</typeparam>
+    /// <param name="scope">The active COM scope.</param>
+    /// <param name="clsid">Coclass identifier (<c>CLSID</c>) to instantiate.</param>
+    /// <param name="moduleIndex">Zero-based index into <see cref="IComActivationScope.LoadedModuleHandles"/>.</param>
+    /// <param name="trackObject">When <see langword="true"/> (default), tracks the created RCW in <paramref name="scope"/>.</param>
+    /// <param name="errorMessage">Optional custom message used when throwing <see cref="InvalidOperationException"/>.</param>
+    /// <returns>The created typed COM RCW.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when COM activation fails or returns null.</exception>
+    public static TInterface CreateRequiredInstance<TInterface>(
+        this IComActivationScope scope,
+        Guid clsid,
+        int moduleIndex = 0,
+        bool trackObject = true,
+        string? errorMessage = null)
+        where TInterface : class
+    {
+        ThrowHelper.ThrowIfNull(scope, nameof(scope));
+        var creation = scope.CreateInstance<TInterface>(clsid, moduleIndex, trackObject);
+        return creation.Success && creation.Value is not null
+            ? creation.Value
+            : throw new InvalidOperationException(
+                FormatCreateFailureMessage(typeof(TInterface).Name, clsid, errorMessage),
+                creation.Exception);
+    }
+
+    /// <summary>
+    /// Instantiates a strongly typed <typeparamref name="TInterface"/> wrapper for <paramref name="clsid"/> directly
+    /// from an explicit <paramref name="moduleHandle"/> and throws <see cref="InvalidOperationException"/> if creation fails.
+    /// </summary>
+    /// <typeparam name="TInterface">Managed COM interface or coclass wrapper type.</typeparam>
+    /// <param name="scope">The active COM scope.</param>
+    /// <param name="moduleHandle">Explicit native <c>HMODULE</c> exporting <c>DllGetClassObject</c>.</param>
+    /// <param name="clsid">Coclass identifier (<c>CLSID</c>) to instantiate.</param>
+    /// <param name="trackObject">When <see langword="true"/> (default), tracks the created RCW in <paramref name="scope"/>.</param>
+    /// <param name="errorMessage">Optional custom message used when throwing <see cref="InvalidOperationException"/>.</param>
+    /// <returns>The created typed COM RCW.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when COM activation fails or returns null.</exception>
+    public static TInterface CreateRequiredInstance<TInterface>(
+        this IComActivationScope scope,
+        IntPtr moduleHandle,
+        Guid clsid,
+        bool trackObject = true,
+        string? errorMessage = null)
+        where TInterface : class
+    {
+        ThrowHelper.ThrowIfNull(scope, nameof(scope));
+        var creation = scope.CreateInstance<TInterface>(moduleHandle, clsid, trackObject);
+        return creation.Success && creation.Value is not null
+            ? creation.Value
+            : throw new InvalidOperationException(
+                FormatCreateFailureMessage(typeof(TInterface).Name, clsid, errorMessage),
+                creation.Exception);
+    }
+
+    /// <summary>
+    /// Instantiates <paramref name="clsid"/> requesting a specific native <paramref name="interfaceId"/> from
+    /// <paramref name="scope"/> and throws <see cref="InvalidOperationException"/> if creation fails.
+    /// </summary>
+    /// <param name="scope">The active COM scope.</param>
+    /// <param name="clsid">Coclass identifier (<c>CLSID</c>) to instantiate.</param>
+    /// <param name="interfaceId">Specific native interface <c>IID</c> to request from <c>IClassFactory::CreateInstance</c>.</param>
+    /// <param name="moduleIndex">Zero-based index into <see cref="IComActivationScope.LoadedModuleHandles"/>.</param>
+    /// <param name="trackObject">When <see langword="true"/> (default), tracks the created RCW in <paramref name="scope"/>.</param>
+    /// <param name="errorMessage">Optional custom message used when throwing <see cref="InvalidOperationException"/>.</param>
+    /// <returns>The created COM RCW.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when COM activation fails or returns null.</exception>
+    public static object CreateRequiredInstance(
+        this IComActivationScope scope,
+        Guid clsid,
+        Guid interfaceId,
+        int moduleIndex = 0,
+        bool trackObject = true,
+        string? errorMessage = null)
+    {
+        ThrowHelper.ThrowIfNull(scope, nameof(scope));
+        var creation = scope.CreateInstance(clsid, interfaceId, moduleIndex, trackObject);
+        return creation.Success && creation.Value is not null
+            ? creation.Value
+            : throw new InvalidOperationException(
+                FormatCreateFailureMessage(interfaceId.ToString("B"), clsid, errorMessage),
+                creation.Exception);
     }
 
     internal static ComCreateResult<object> CreateInstanceWithOptionalInterface(
@@ -167,6 +254,27 @@ public static class ComActivationScopeExtensions
 
         moduleHandle = handles[moduleIndex];
         return true;
+    }
+
+    private static string FormatCreateFailureMessage(
+        string targetName,
+        Guid clsid,
+        string? errorMessage)
+    {
+        if (errorMessage is not null)
+        {
+            var trimmed = errorMessage.Trim();
+            if (trimmed.Length > 0)
+            {
+                return trimmed;
+            }
+        }
+
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "Failed to create COM instance '{0}' for CLSID {1:B}.",
+            targetName,
+            clsid);
     }
 
     private static void ReleaseTrackedCandidate(object instance)

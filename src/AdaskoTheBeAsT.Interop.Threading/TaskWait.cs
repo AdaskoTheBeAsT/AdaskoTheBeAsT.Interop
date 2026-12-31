@@ -230,7 +230,7 @@ internal static class TaskWait
             }
             finally
             {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
                 await waitCts.CancelAsync().ConfigureAwait(false);
 #else
                 waitCts.Cancel();
@@ -283,7 +283,7 @@ internal static class TaskWait
             finally
             {
                 // Only Task.Delay sees this token. No caller code executes here.
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
                 await delayCts.CancelAsync().ConfigureAwait(false);
 #else
                 delayCts.Cancel();

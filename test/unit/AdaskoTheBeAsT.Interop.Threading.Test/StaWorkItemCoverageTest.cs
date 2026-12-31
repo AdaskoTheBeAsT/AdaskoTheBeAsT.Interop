@@ -1,6 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -10,7 +10,7 @@ using Xunit;
 
 namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class StaWorkItemCoverageTest
@@ -34,6 +34,68 @@ public class StaWorkItemCoverageTest
 #pragma warning restore S1215
         payload.IsAlive.Should().BeFalse();
         GC.KeepAlive(item);
+    }
+
+    [Fact]
+    public async Task Execute_CallerTokenCanceledBeforeLinkedTokenPropagation_SurfacesCanceledAsync()
+    {
+        using var linked = new CancellationTokenSource();
+        using var caller = new CancellationTokenSource();
+
+        // Simulate CancellationTokenSource.CancelAsync() marking caller.Token canceled
+        // before its asynchronous thread-pool callback propagates to the linked token.
+        var returnedItem = new StaWorkItem<int>(
+            () =>
+            {
+                caller.Cancel();
+                return 123;
+            },
+            onPendingCanceled: null,
+            linked.Token,
+            caller.Token);
+
+        returnedItem.Execute();
+        returnedItem.Task.IsCanceled.Should().BeTrue();
+#pragma warning disable VSTHRD003
+        var returnedError = await Record.ExceptionAsync(async () => await returnedItem.Task);
+#pragma warning restore VSTHRD003
+        returnedError.Should().BeAssignableTo<OperationCanceledException>()
+            .Which.CancellationToken.Should().Be(caller.Token);
+
+        var preCanceledInvoked = false;
+        var preCanceledItem = new StaWorkItem<int>(
+            () =>
+            {
+                preCanceledInvoked = true;
+                return 1;
+            },
+            onPendingCanceled: null,
+            linked.Token,
+            caller.Token);
+
+        preCanceledItem.Execute();
+        preCanceledInvoked.Should().BeFalse();
+        preCanceledItem.Task.IsCanceled.Should().BeTrue();
+
+        using var callerForThrow = new CancellationTokenSource();
+        var throwingItem = new StaWorkItem<int>(
+            () =>
+            {
+                callerForThrow.Cancel();
+                callerForThrow.Token.ThrowIfCancellationRequested();
+                return 0;
+            },
+            onPendingCanceled: null,
+            linked.Token,
+            callerForThrow.Token);
+
+        throwingItem.Execute();
+        throwingItem.Task.IsCanceled.Should().BeTrue();
+#pragma warning disable VSTHRD003
+        var thrownError = await Record.ExceptionAsync(async () => await throwingItem.Task);
+#pragma warning restore VSTHRD003
+        thrownError.Should().BeAssignableTo<OperationCanceledException>()
+            .Which.CancellationToken.Should().Be(callerForThrow.Token);
     }
 
     [Fact]
@@ -69,7 +131,7 @@ public class StaWorkItemCoverageTest
         try
         {
             await started.Task.TimeoutAfterAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             await cts.CancelAsync();
 #else
             cts.Cancel();
@@ -184,8 +246,8 @@ public class StaWorkItemCoverageTest
         var payload = new object();
         var item = new StaWorkItem<int>(
             static () => throw new InvalidOperationException("Canceled work must not execute."),
-            token,
-            () => GC.KeepAlive(payload));
+            () => GC.KeepAlive(payload),
+            token);
         return (item, new WeakReference(payload));
     }
 }

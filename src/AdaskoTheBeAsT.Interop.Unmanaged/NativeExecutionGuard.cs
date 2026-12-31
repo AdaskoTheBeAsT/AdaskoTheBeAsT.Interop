@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 
 namespace AdaskoTheBeAsT.Interop.Unmanaged;
 
@@ -13,10 +12,10 @@ namespace AdaskoTheBeAsT.Interop.Unmanaged;
 /// entry points, and may trigger modal OS error dialogs when dependencies or data files are missing.
 /// </para>
 /// <para>
-/// <see cref="EnterScope"/> is strictly thread-scoped: it captures the current thread's floating-point control words
-/// and thread error mode, applies thread-level error-mode flags without mutating the process-wide error mode, and on
-/// disposal clears pending floating-point exception status bits before restoring the caller's exact rounding,
-/// precision, denormal, and exception-mask settings.
+/// <see cref="EnterScope"/> and the zero-allocation <see cref="EnterFrame"/> are strictly thread-scoped:
+/// they capture the current thread's floating-point control words and thread error mode, apply thread-level
+/// error-mode flags without mutating the process-wide error mode, and on disposal clear pending floating-point
+/// exception status bits before restoring the caller's exact rounding, precision, denormal, and exception-mask settings.
 /// </para>
 /// <para>
 /// Process-wide error dialog suppression is performed only when explicitly requested via
@@ -34,7 +33,7 @@ public static class NativeExecutionGuard
     /// </returns>
     public static uint SuppressProcessErrorDialogs()
     {
-        if (!NativeLoader.IsWindows())
+        if (!NativeExecutionState.IsWindowsHost)
         {
             return 0;
         }
@@ -54,13 +53,13 @@ public static class NativeExecutionGuard
     /// </summary>
     public static void ResetFloatingPointState()
     {
-        if (!NativeLoader.IsWindows())
+        if (!NativeExecutionState.IsWindowsHost)
         {
             return;
         }
 
         _ = WindowsExecutionNativeMethods.ClearFloatingPointStatus();
-        if (RuntimeInformation.ProcessArchitecture == Architecture.X86)
+        if (NativeExecutionState.IsX86Process)
         {
             WindowsExecutionNativeMethods.WriteX86ControlWords(
                 WindowsExecutionNativeMethods.McwExceptionMask,
@@ -90,56 +89,24 @@ public static class NativeExecutionGuard
     public static NativeExecutionScope EnterScope(
         NativeErrorModes threadErrorMode = NativeErrorModes.SuppressErrorDialogs)
     {
-        if ((threadErrorMode & ~NativeErrorModes.SuppressErrorDialogs) != NativeErrorModes.None)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(threadErrorMode),
-                threadErrorMode,
-                "Only FailCriticalErrors, NoGeneralProtectionFaultErrorBox, and NoOpenFileErrorBox are valid for thread error mode.");
-        }
+        return new NativeExecutionScope(NativeExecutionState.Capture(threadErrorMode));
+    }
 
-        var ownerThreadId = Environment.CurrentManagedThreadId;
-        if (!NativeLoader.IsWindows())
-        {
-            return new NativeExecutionScope(
-                ownerThreadId,
-                isWindows: false,
-                isX86: false,
-                savedPrimaryFpControl: 0,
-                savedSecondaryFpControl: 0,
-                hasSavedThreadErrorMode: false,
-                savedThreadErrorMode: 0);
-        }
-
-        var isX86 = RuntimeInformation.ProcessArchitecture == Architecture.X86;
-        uint savedPrimary;
-        uint savedSecondary;
-        if (isX86)
-        {
-            WindowsExecutionNativeMethods.ReadX86ControlWords(out savedPrimary, out savedSecondary);
-        }
-        else
-        {
-            _ = WindowsExecutionNativeMethods.ControlFpSafe(out savedPrimary, 0, 0);
-            savedSecondary = 0;
-        }
-
-        var currentThreadMode = WindowsExecutionNativeMethods.GetThreadErrorMode();
-        var targetThreadMode = currentThreadMode | (uint)threadErrorMode;
-        var hasSavedErrorMode =
-            WindowsExecutionNativeMethods.SetThreadErrorMode(targetThreadMode, out var previousThreadMode);
-        if (!hasSavedErrorMode)
-        {
-            previousThreadMode = currentThreadMode;
-        }
-
-        return new NativeExecutionScope(
-            ownerThreadId,
-            isWindows: true,
-            isX86,
-            savedPrimary,
-            savedSecondary,
-            hasSavedErrorMode,
-            previousThreadMode);
+    /// <summary>
+    /// Enters a zero-allocation, stack-bound, thread-affine execution guard frame that preserves the caller's
+    /// floating-point control modes and thread error mode.
+    /// </summary>
+    /// <param name="threadErrorMode">
+    /// Thread-scoped error-dialog suppression flags to enable on the current thread while the frame is active.
+    /// Process-wide error mode is never modified by this method.
+    /// </param>
+    /// <returns>A stack-bound <see cref="NativeExecutionFrame"/> bound to the calling thread.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="threadErrorMode"/> contains unsupported flag bits outside <see cref="NativeErrorModes.SuppressErrorDialogs"/>.
+    /// </exception>
+    public static NativeExecutionFrame EnterFrame(
+        NativeErrorModes threadErrorMode = NativeErrorModes.SuppressErrorDialogs)
+    {
+        return new NativeExecutionFrame(NativeExecutionState.Capture(threadErrorMode));
     }
 }

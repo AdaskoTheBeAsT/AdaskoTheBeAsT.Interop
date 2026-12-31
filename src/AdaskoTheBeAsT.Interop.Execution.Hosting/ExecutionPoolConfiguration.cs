@@ -40,10 +40,14 @@ public static class ExecutionPoolConfiguration
         int queueCapacity,
         int maxOperationsPerSession = 0)
     {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(options);
+#else
         if (options is null)
         {
             throw new ArgumentNullException(nameof(options));
         }
+#endif
 
         options.Name = name;
         options.WorkerCount = workerCount;
@@ -53,5 +57,71 @@ public static class ExecutionPoolConfiguration
         options.DisposeTimeout = TimeSpan.FromSeconds(10);
         options.SchedulingStrategy = SchedulingStrategy.LeastQueued;
         options.ShutdownMode = ExecutionShutdownMode.Drain;
+    }
+
+    /// <summary>
+    /// Applies common STA pool defaults together with any non-<see langword="null"/>
+    /// stack-size, timeout, and lifecycle-hook overrides from <paramref name="preset"/>.
+    /// </summary>
+    /// <param name="options">The pool options being configured.</param>
+    /// <param name="preset">The structured STA preset options and hooks to apply.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="options"/> or <paramref name="preset"/> is <see langword="null"/>.
+    /// </exception>
+    public static void ConfigureStaPool(
+        ExecutionWorkerPoolOptions options,
+        ExecutionStaPoolOptions preset)
+    {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(preset);
+#else
+        if (options is null)
+        {
+            throw new ArgumentNullException(nameof(options));
+        }
+
+        if (preset is null)
+        {
+            throw new ArgumentNullException(nameof(preset));
+        }
+#endif
+
+        ConfigureStaPool(
+            options,
+            preset.Name,
+            preset.WorkerCount,
+            preset.QueueCapacity,
+            preset.MaxOperationsPerSession);
+
+        if (preset.DisposeTimeout.HasValue)
+        {
+            options.DisposeTimeout = preset.DisposeTimeout.Value;
+        }
+
+        if (preset.MaxStackSize.HasValue)
+        {
+            options.MaxStackSize = preset.MaxStackSize.Value;
+        }
+
+        if (preset.BeforeThreadStart is not null)
+        {
+            options.BeforeThreadStart = preset.BeforeThreadStart;
+        }
+
+        if (preset.OnWorkerThreadStart is not null)
+        {
+            options.OnWorkerThreadStart = preset.OnWorkerThreadStart;
+        }
+
+        if (preset.CreateWorkerThreadScope is not null)
+        {
+            options.CreateWorkerThreadScope = preset.CreateWorkerThreadScope;
+        }
+
+        if (preset.RejectReentrantCalls.HasValue)
+        {
+            options.RejectReentrantCalls = preset.RejectReentrantCalls.Value;
+        }
     }
 }

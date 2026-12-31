@@ -21,18 +21,12 @@
         <!-- keep empty unless you need regex-based function excludes -->
         <Functions>
             <Exclude>
-                <!-- examples:
-        <Function>^AdaskoTheBeAsT\.FunctionApp\.FunctionExecutorAutoStartup\..*</Function>
-        <Function>^AdaskoTheBeAsT\.FunctionApp\.FunctionExecutorHostBuilderExtensions\..*</Function>
-        <Function>^AdaskoTheBeAsT\.FunctionApp\.FunctionMetadataProviderAutoStartup\..*</Function>
-        <Function>^AdaskoTheBeAsT\.FunctionApp\.WorkerHostBuilderFunctionMetadataProviderExtension\..*</Function>
-        -->
             </Exclude>
         </Functions>
 
         <Attributes>
             <Exclude>
-                <Attribute>^System\.ObsoleteAttribute$</Attribute>
+                <!-- Do NOT exclude System.ObsoleteAttribute: the C# compiler applies [Obsolete] to every ref struct, which hides all ref struct coverage from dotnet-coverage and SonarCloud. -->
                 <Attribute>^System\.CodeDom\.Compiler\.GeneratedCodeAttribute$</Attribute>
                 <Attribute>^System\.Runtime\.CompilerServices\.CompilerGeneratedAttribute$</Attribute>
                 <Attribute>^System\.Diagnostics\.CodeAnalysis\.ExcludeFromCodeCoverageAttribute$</Attribute>

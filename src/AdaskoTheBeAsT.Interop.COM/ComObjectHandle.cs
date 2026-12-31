@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -26,7 +26,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// A finalizer is provided as a diagnostic safety net only; failing to release the handle leaks native
 /// activation-context state and COM references, so always prefer deterministic disposal.
 /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public sealed class ComObjectHandle<T>

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Validates a release tag and (optionally) packed NuGet outputs against the explicit 7-package allowlist.
+Validates a release tag and (optionally) packed NuGet outputs against the explicit 8-package allowlist.
 
 .DESCRIPTION
 Enforces fail-closed release gating before NuGet publication:
@@ -8,9 +8,10 @@ Enforces fail-closed release gating before NuGet publication:
 - In `-DryRun` mode (without `-PackageDirectory`), verifies all allowlisted `.csproj` files exist and
   reports the exact planned `.nupkg` filenames.
 - When `-PackageDirectory` is supplied, asserts exact 1:1 set equality between packed `.nupkg` files
-  and the 7 allowlisted `<PackageId>.<Version>.nupkg` artifacts, inspects every `.nuspec` and archive
-  layout (TFMs, XML docs, portable PDBs, LICENSE, README.md, buildTransitive targets, dependency
-  isolation, and zero leaked test/native binaries).
+  and the 8 allowlisted `<PackageId>.<Version>.nupkg` artifacts, inspects every `.nuspec` and archive
+  layout (TFMs, XML docs, portable PDBs, analyzers/dotnet/cs layout for analyzer packages,
+  developmentDependency metadata, LICENSE, README.md, buildTransitive targets, dependency isolation,
+  and zero leaked test/native/Roslyn binaries).
 #>
 [CmdletBinding()]
 param(
@@ -137,18 +138,43 @@ foreach ($pkg in $resolved.Packages) {
             }
         }
 
-        foreach ($tfm in $pkg.TargetFrameworks) {
-            foreach ($ext in @('dll', 'xml', 'pdb')) {
-                $asset = "lib/$tfm/$id.$ext"
-                if ($entries -cnotcontains $asset) {
-                    throw "[$expectedName] Missing expected asset '$asset'."
-                }
+        $isAnalyzer = ($pkg.Contains('PackageKind') -and $pkg.PackageKind -eq 'analyzer')
+        if ($isAnalyzer) {
+            $lang = if ($pkg.Contains('AnalyzerLanguage')) { $pkg.AnalyzerLanguage } else { 'cs' }
+            $expectedAnalyzer = "analyzers/dotnet/$lang/$id.dll"
+            if ($entries -cnotcontains $expectedAnalyzer) {
+                throw "[$expectedName] Missing expected analyzer asset '$expectedAnalyzer'."
+            }
+
+            $actualLibDllEntries = @($entries | Where-Object { $_ -match '^lib/[^/]+/[^/]+\.dll$' })
+            if ($actualLibDllEntries.Count -ne 0) {
+                throw "[$expectedName] Analyzer package must not ship runtime lib/ DLLs, found: $($actualLibDllEntries -join ', ')."
+            }
+
+            $actualAnalyzerDllEntries = @($entries | Where-Object { $_ -match '^analyzers/.*\.dll$' })
+            if ($actualAnalyzerDllEntries.Count -ne 1) {
+                throw "[$expectedName] Expected exactly 1 analyzer DLL, found $($actualAnalyzerDllEntries.Count): $($actualAnalyzerDllEntries -join ', ')."
+            }
+
+            $bundledRoslyn = @($entries | Where-Object { $_ -match 'Microsoft\.CodeAnalysis.*\.dll$' })
+            if ($bundledRoslyn.Count -gt 0) {
+                throw "[$expectedName] Analyzer package must not bundle Roslyn assemblies: $($bundledRoslyn -join ', ')."
             }
         }
+        else {
+            foreach ($tfm in $pkg.TargetFrameworks) {
+                foreach ($ext in @('dll', 'xml', 'pdb')) {
+                    $asset = "lib/$tfm/$id.$ext"
+                    if ($entries -cnotcontains $asset) {
+                        throw "[$expectedName] Missing expected asset '$asset'."
+                    }
+                }
+            }
 
-        $actualDllEntries = @($entries | Where-Object { $_ -match '^lib/[^/]+/[^/]+\.dll$' })
-        if ($actualDllEntries.Count -ne $pkg.TargetFrameworks.Count) {
-            throw "[$expectedName] Expected $($pkg.TargetFrameworks.Count) lib DLL(s), found $($actualDllEntries.Count): $($actualDllEntries -join ', ')."
+            $actualDllEntries = @($entries | Where-Object { $_ -match '^lib/[^/]+/[^/]+\.dll$' })
+            if ($actualDllEntries.Count -ne $pkg.TargetFrameworks.Count) {
+                throw "[$expectedName] Expected $($pkg.TargetFrameworks.Count) lib DLL(s), found $($actualDllEntries.Count): $($actualDllEntries -join ', ')."
+            }
         }
 
         $leaked = @($entries | Where-Object {
@@ -190,6 +216,17 @@ foreach ($pkg in $resolved.Packages) {
         $depNodes = @($nuspec.SelectNodes("//*[local-name()='dependency']"))
         $depIds = @($depNodes | ForEach-Object { $_.GetAttribute('id') } | Sort-Object -Unique)
 
+        if ($isAnalyzer) {
+            $devDepNode = $nuspec.SelectSingleNode("//*[local-name()='developmentDependency']")
+            if ($null -eq $devDepNode -or $devDepNode.InnerText.Trim() -cne 'true') {
+                throw "[$expectedName] Analyzer package must declare <developmentDependency>true</developmentDependency>."
+            }
+
+            if ($depIds.Count -ne 0) {
+                throw "[$expectedName] Expected zero NuGet dependencies on analyzer package, found: $($depIds -join ', ')."
+            }
+        }
+
         if ($id -eq 'AdaskoTheBeAsT.Interop.Unmanaged' -and $depIds.Count -ne 0) {
             throw "[$expectedName] Expected zero NuGet dependencies, found: $($depIds -join ', ')."
         }
@@ -216,7 +253,8 @@ foreach ($pkg in $resolved.Packages) {
         $zip.Dispose()
     }
 
-    Write-Host "Verified $expectedName ($($pkg.TargetFrameworks.Count) TFMs, allowlisted)."
+    $kindSummary = if ($pkg.Contains('PackageKind') -and $pkg.PackageKind -eq 'analyzer') { 'analyzer' } else { "$($pkg.TargetFrameworks.Count) TFMs" }
+    Write-Host "Verified $expectedName ($kindSummary, allowlisted)."
 }
 
 if (-not [string]::IsNullOrWhiteSpace($GitHubOutputPath)) {
@@ -233,5 +271,5 @@ return [pscustomobject]@{
     Version = $resolved.Version
     PublishableCount = $actualFileNames.Count
     PublishablePackages = $actualFileNames
-    Reason = 'All 7 allowlisted packages verified.'
+    Reason = 'All 8 allowlisted packages verified.'
 }

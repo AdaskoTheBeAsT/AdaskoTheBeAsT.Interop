@@ -1,5 +1,5 @@
 using System;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 // Shutdown requests termination without waiting; these tests exercise that synchronous API.
 #pragma warning disable VSTHRD103
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class SingleThreadedApartmentTaskSchedulerAdditionalTest
@@ -136,7 +136,7 @@ public class SingleThreadedApartmentTaskSchedulerAdditionalTest
     {
         using var scheduler = new SingleThreadedApartmentTaskScheduler();
         using var cts = new CancellationTokenSource();
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         await cts.CancelAsync();
 #else
         cts.Cancel();
@@ -154,7 +154,7 @@ public class SingleThreadedApartmentTaskSchedulerAdditionalTest
     {
         using var scheduler = new SingleThreadedApartmentTaskScheduler();
         using var cts = new CancellationTokenSource();
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         await cts.CancelAsync();
 #else
         cts.Cancel();

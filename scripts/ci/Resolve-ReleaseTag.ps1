@@ -62,6 +62,14 @@ $allowlist = @(
         TargetFrameworks = @('net11.0', 'net10.0', 'net481', 'net48', 'net472')
     },
     [ordered]@{
+        PackageId = 'AdaskoTheBeAsT.Interop.Unmanaged.Generators'
+        ProjectPath = 'src/AdaskoTheBeAsT.Interop.Unmanaged.Generators/AdaskoTheBeAsT.Interop.Unmanaged.Generators.csproj'
+        Family = 'unmanaged'
+        PackageKind = 'analyzer'
+        AnalyzerLanguage = 'cs'
+        TargetFrameworks = @()
+    },
+    [ordered]@{
         PackageId = 'AdaskoTheBeAsT.Interop.COM'
         ProjectPath = 'src/AdaskoTheBeAsT.Interop.COM/AdaskoTheBeAsT.Interop.COM.csproj'
         Family = 'com'
@@ -123,7 +131,7 @@ else {
         }
         else {
             $version = $match.Groups[1].Value
-            $result = New-Result -IsMatch $true -RawInput $raw -TagName $tagName -Version $version -Packages $allowlist -Reason 'Matched unified v* release allowlist (7 packages).'
+            $result = New-Result -IsMatch $true -RawInput $raw -TagName $tagName -Version $version -Packages $allowlist -Reason 'Matched unified v* release allowlist (8 packages).'
         }
     }
 }

@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 using System.Reflection;
 using System.Runtime.Serialization;
 #endif
@@ -49,7 +49,7 @@ public sealed class ExecutionAdmissionRejectedExceptionTest
             .WithParameterName("queueCapacity");
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     [Fact]
     public void GetObjectData_And_SerializationConstructor_ShouldRoundTripFields()
     {

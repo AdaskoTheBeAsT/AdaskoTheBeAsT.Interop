@@ -1,6 +1,6 @@
 using System;
 using System.Globalization;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -64,7 +64,7 @@ public sealed class ThreadCultureScope : IDisposable
     /// </param>
     /// <returns>An idempotent <see cref="ThreadCultureScope"/> bound to the calling thread.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="windowsThreadLocaleId"/> is zero or negative.</exception>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [SupportedOSPlatform("windows")]
 #endif
     public static ThreadCultureScope Enter(CultureInfo? culture, CultureInfo? uiCulture, int? windowsThreadLocaleId)
@@ -89,7 +89,7 @@ public sealed class ThreadCultureScope : IDisposable
         _restoreWindowsLocale?.Invoke();
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [SupportedOSPlatform("windows")]
 #endif
     internal static ThreadCultureScope Enter(
@@ -164,7 +164,7 @@ public sealed class ThreadCultureScope : IDisposable
         }
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [SupportedOSPlatform("windows")]
 #endif
     private static Action? CreateWindowsLocaleRestorer(StaPlatform platform, uint previousLcid)

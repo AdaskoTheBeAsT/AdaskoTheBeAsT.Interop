@@ -42,6 +42,8 @@ Each record follows the same shape:
 | [0019](0019-aspnetcore-execution-integration-and-safe-diagnostics.md) | Companion `AdaskoTheBeAsT.Interop.Execution.AspNetCore` package and AOT-safe diagnostics DTOs | Accepted |
 | [0020](0020-worker-thread-stack-size-and-thread-affine-scopes.md) | Configurable worker `MaxStackSize` and worker-thread-affine `OnWorkerThreadStart` / `CreateWorkerThreadScope` | Accepted |
 | [0021](0021-hosted-pool-configuration.md) | Shared hosted STA pool configuration | Accepted |
+| [0022](0022-sta-pool-preset-hooks-and-leased-session-factory.md) | Extended STA pool preset options and leased execution session factories | Accepted |
+| [0023](0023-reentrancy-guards-explicit-shutdown-budgets-and-pipeline-coordination.md) | Reentrancy guards, explicit shutdown modes, budget gates, and pipeline coordination | Accepted |
 
 ## Scope
 

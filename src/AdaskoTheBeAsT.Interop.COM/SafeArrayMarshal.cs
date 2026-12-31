@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -13,7 +13,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// Safe marshaling utilities for 1-based Visual Basic 6 <c>SAFEARRAY</c> values, negative-lower-bound arrays,
 /// <c>BSTR</c>/<c>VARIANT</c> <c>SAFEARRAY</c> pointers, and untyped or borrowed Borland Delphi <c>SAFEARRAY*</c> descriptors.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class SafeArrayMarshal
@@ -206,7 +206,7 @@ public static class SafeArrayMarshal
         return array;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     /// <summary>
     /// Creates a single-dimensional <see cref="Array"/> with lower bound <c>1</c> (<c>1..N</c>) from <paramref name="items"/>.
     /// </summary>

@@ -56,8 +56,9 @@ internal static class NanoServerOle2Shim
     private static readonly Dictionary<IntPtr, List<PatchedImportSlot>> PatchedModules = [];
     private static readonly Dictionary<IntPtr, List<PatchedImportSlot>> SuppressedUninitializeModules = [];
 
-    private static readonly HashSet<string> ProtectedModuleFileNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ProtectedModuleFileNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "combase.dll",
         Ole32DllName,
         "oleaut32.dll",
@@ -76,7 +77,7 @@ internal static class NanoServerOle2Shim
         "mscoree.dll",
         "mscoreei.dll",
         "nanoserver_sta_shim.dll",
-    };
+    ];
 
     [ThreadStatic]
     private static int _threadOleInitDepth;
@@ -296,6 +297,28 @@ internal static class NanoServerOle2Shim
         {
             PatchedModules.Remove(moduleHandle);
             SuppressedUninitializeModules.Remove(moduleHandle);
+        }
+    }
+
+    internal static void ValidateTargetModuleNotProtected(
+        IntPtr moduleHandle,
+        string operationDescription = "patch CoUninitialize/OleUninitialize imports in")
+    {
+        var modulePath = NativeMethods.TryGetModuleFilePath(moduleHandle);
+        if (modulePath is null || string.IsNullOrWhiteSpace(modulePath))
+        {
+            return;
+        }
+
+        var fileName = Path.GetFileName(modulePath);
+        if (ProtectedModuleFileNames.Contains(fileName) || IsUnderWindowsSystemDirectory(modulePath))
+        {
+            throw new InvalidOperationException(
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Refusing to {0} protected system or CLR module '{1}'.",
+                    operationDescription,
+                    modulePath));
         }
     }
 
@@ -585,25 +608,6 @@ internal static class NanoServerOle2Shim
         {
             AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
             _processExitHooked = true;
-        }
-    }
-
-    private static void ValidateTargetModuleNotProtected(IntPtr moduleHandle)
-    {
-        var modulePath = NativeMethods.TryGetModuleFilePath(moduleHandle);
-        if (modulePath is null || string.IsNullOrWhiteSpace(modulePath))
-        {
-            return;
-        }
-
-        var fileName = Path.GetFileName(modulePath);
-        if (ProtectedModuleFileNames.Contains(fileName) || IsUnderWindowsSystemDirectory(modulePath))
-        {
-            throw new InvalidOperationException(
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Refusing to patch CoUninitialize/OleUninitialize imports in protected system or CLR module '{0}'.",
-                    modulePath));
         }
     }
 

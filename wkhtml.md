@@ -1,224 +1,227 @@
-# WkHtml engine with `ExecutionWorker<TSession>`
+# WkHtml engine with `AdaskoTheBeAsT.Interop` 6.0.0
 
-This note describes how `WkHtmlToXEngine` would change when it is rebuilt on top of `AdaskoTheBeAsT.Interop.Execution.ExecutionWorker<TSession>`.
+This note describes how `WkHtmlToXEngine` and its native binding/loader layer map cleanly onto `AdaskoTheBeAsT.Interop.Execution` + `AdaskoTheBeAsT.Interop.Unmanaged` + `AdaskoTheBeAsT.Interop.Unmanaged.Generators` (`6.0.0`).
 
 ## Goal
 
-Keep the public behavior of the WkHtml engine:
+Keep the public behavior and safety guarantees of the WkHtml engine:
 
 - multiple callers can enqueue work concurrently
-- all native work runs on one dedicated thread
-- Windows can still use STA
-- startup failures are surfaced immediately
-- broken native state can be recycled
-
-But move the generic worker mechanics out of the engine and into `ExecutionWorker<TSession>`.
+- all native Qt/wkhtmltox work runs on one dedicated thread (STA on Windows)
+- process-global wkhtmltox runtime ownership is enforced (single owner, permanent poison on failed init/teardown)
+- native library is pinned for the process lifetime and bound once from one canonical path
+- startup failures surface immediately and multi-step rollback preserves every exception
+- reentrant calls from the dedicated worker thread or callbacks fail fast instead of deadlocking
+- concurrency slots and buffered byte limits are bounded deterministically
+- shutdown drains or cancels pending work across the whole pipeline (staging -> native convert -> output delivery -> worker teardown)
 
 ## Recommended starting point
 
-For WkHtml specifically, the recommended starting point is still a single `ExecutionWorker<TSession>`.
+For `wkhtmltox` specifically, the recommended starting point is still a single `ExecutionWorker<TSession>` because Qt/wkhtmltox keeps process-global state inside `libwkhtmltox`.
 
-Move to `ExecutionWorkerPool<TSession>` only after confirming that:
+Move to `ExecutionWorkerPool<TSession>` only if you run isolated native layouts or out-of-process workers where global Qt state is not shared across threads.
 
-- your native layout is truly isolated per worker
-- separate worker-owned copies are safe to run in parallel
-- you no longer need strict global FIFO ordering across the whole engine
+## Responsibility split (6.0.0)
 
-## Responsibility split
-
-| Current `WkHtmlToXEngine` responsibility | New owner |
+| `WkHtmlToX` responsibility | `AdaskoTheBeAsT.Interop` 6.0.0 owner |
 | --- | --- |
-| `BlockingCollection<ConvertWorkItemBase>` queue | `ExecutionWorker<TSession>` internal `Channel` |
-| dedicated thread creation | `ExecutionWorker<TSession>` |
-| startup handshake | `ExecutionWorker<TSession>.Initialize()` |
-| pending-item cancellation/failure on shutdown | `ExecutionWorker<TSession>` |
-| session lifetime on the worker thread | `IExecutionSessionFactory<TSession>` |
-| WkHtml loader/module initialization | `WkHtmlToXSessionFactory` |
-| WkHtml loader/module cleanup | `WkHtmlToXSessionFactory.DisposeSession` |
-| PDF/Image dispatch | thin WkHtml engine adapter |
+| Cross-platform native path resolution (`runtimes/<rid>/native`, musl fallback) | `NativeLibraryPathResolver` + `NativeLibraryPathResolutionOptions` |
+| Process-lifetime native library load + bind (rejecting path conflicts) | `ProcessPinnedLibrary<TWkHtmlApi>` |
+| Typed `wkhtmltox` C API binding (`const char*` settings, `out` pointers, optional exports) | `[NativeApi(CallingConvention.Cdecl)]` + `[NativeExport]` + `[NativeUtf8]` (`Interop.Unmanaged.Generators`) |
+| Process-global single-owner & poison gate | `NativeRuntimeOwnership` + `NativeRuntimeOwnershipLease` |
+| Multi-step init/rollback & teardown exception aggregation | `NativeCleanup.Attempt` + `NativeCleanup.ThrowIfFailed` |
+| Scoped UTF-8 settings (`name`, `value`) & pointer validation | `NativeUtf8Input` (1- and 2-string `InvokeWithNullTerminated`), `NativeUtf8View`, `NativeMemoryValidation` |
+| Reverse-interop progress/error/warning callbacks | `NativeCallbackExceptionBoundary`, `NativeCallbackTokenTable<TState>`, `NativeCallbackShutdownCoordinator` |
+| Dedicated worker thread, STA option, queue, session lifecycle | `ExecutionWorker<WkHtmlToXSession>` + `IExecutionSessionFactory<WkHtmlToXSession>` |
+| Fast-fail reentrancy guard on worker thread / startup hooks | `ExecutionWorkerOptions.RejectReentrantCalls = true` + `IExecutionReentrancyGuard` |
+| Explicit `Drain` vs `CancelPending` shutdown | `IExecutionDispatcher<TSession>.ShutdownAsync(ExecutionShutdownMode?, CancellationToken)` |
+| Bounded concurrency slots & byte budgets | `ExecutionBudgetGate` + `ExecutionBudgetLease` |
+| Whole-pipeline admission, `CancelPending` signal, and drained teardown | `ExecutionPipelineCoordinator.ForDispatcher(...)` + `ExecutionPipelineLease` |
 
-## New WkHtml-specific types
-
-The WkHtml engine becomes a thin adapter over a worker session.
+## Native binding & process-pinned loading
 
 ```csharp
-internal sealed class WkHtmlToXSession
+[NativeApi(CallingConvention.Cdecl)]
+internal sealed partial class WkHtmlToXNativeApi
 {
-    public WkHtmlToXSession(
-        ILibraryLoader loader,
-        IPdfProcessor pdfProcessor,
-        IImageProcessor imageProcessor)
-    {
-        Loader = loader;
-        PdfProcessor = pdfProcessor;
-        ImageProcessor = imageProcessor;
-    }
+    [NativeExport("wkhtmltopdf_init")]
+    internal partial int PdfInit(int useGraphics);
 
-    public ILibraryLoader Loader { get; }
+    [NativeExport("wkhtmltopdf_deinit")]
+    internal partial int PdfDeinit();
 
-    public IPdfProcessor PdfProcessor { get; }
+    [NativeExport("wkhtmltopdf_set_global_setting")]
+    internal partial int PdfSetGlobalSetting(
+        nint settings,
+        [NativeUtf8] string name,
+        [NativeUtf8] string value);
 
-    public IImageProcessor ImageProcessor { get; }
+    [NativeExport("wkhtmltopdf_get_output")]
+    internal partial nint PdfGetOutput(nint converter, out nint data);
+
+    [NativeExport("wkhtmltopdf_extended_qt", Optional = true)]
+    internal partial int PdfExtendedQt();
 }
 ```
+
+Load and bind once for the process lifetime:
+
+```csharp
+private static readonly ProcessPinnedLibrary<WkHtmlToXNativeApi> PinnedNativeApi = new();
+private static readonly NativeRuntimeOwnership RuntimeOwnership = new("wkhtmltox");
+```
+
+## Session factory with ownership, rollback, and poisoning
 
 ```csharp
 internal sealed class WkHtmlToXSessionFactory : IExecutionSessionFactory<WkHtmlToXSession>
 {
     private readonly WkHtmlToXConfiguration _configuration;
-    private readonly ILibraryLoaderFactory _libraryLoaderFactory;
 
-    public WkHtmlToXSessionFactory(
-        WkHtmlToXConfiguration configuration,
-        ILibraryLoaderFactory libraryLoaderFactory)
+    public WkHtmlToXSessionFactory(WkHtmlToXConfiguration configuration)
     {
         _configuration = configuration;
-        _libraryLoaderFactory = libraryLoaderFactory;
     }
 
     public WkHtmlToXSession CreateSession(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var loader = _libraryLoaderFactory.Create(_configuration);
-        loader.Load();
+        var ownerToken = new object();
+        var lease = RuntimeOwnership.AcquireLease(ownerToken);
+        var rollbackFailures = new List<Exception>();
+        var pdfInitialized = false;
 
-        var pdfProcessor = new PdfProcessor(_configuration, new WkHtmlToPdfModule());
-        if (pdfProcessor.PdfModule.Initialize(0) != 1)
+        try
         {
-            loader.Release();
-            throw new PdfModuleInitializationException("Pdf module not loaded");
-        }
+            var api = PinnedNativeApi.GetOrLoad(
+                _configuration.ResolvedNativeLibraryPath,
+                static library => new WkHtmlToXNativeApi(library));
 
-        var imageProcessor = new ImageProcessor(_configuration, new WkHtmlToImageModule());
-        if (imageProcessor.ImageModule.Initialize(0) != 1)
+            if (api.PdfInit(useGraphics: 0) != 1)
+            {
+                throw new InvalidOperationException("wkhtmltopdf_init failed.");
+            }
+
+            pdfInitialized = true;
+
+            // Initialize image module or other subsystems...
+            return new WkHtmlToXSession(api, lease);
+        }
+        catch (Exception ex)
         {
-            pdfProcessor.PdfModule.Terminate();
-            loader.Release();
-            throw new ImageModuleInitializationException("Image module not loaded");
-        }
+            if (pdfInitialized)
+            {
+                NativeCleanup.Attempt(
+                    () =>
+                    {
+                        if (PinnedNativeApi.TryGetBinding(out var boundApi) && boundApi.PdfDeinit() != 1)
+                        {
+                            throw new InvalidOperationException("wkhtmltopdf_deinit failed during rollback.");
+                        }
+                    },
+                    rollbackFailures);
+            }
 
-        return new WkHtmlToXSession(loader, pdfProcessor, imageProcessor);
+            RuntimeOwnership.Poison(ex);
+            NativeCleanup.Attempt(lease.Dispose, rollbackFailures);
+            NativeCleanup.ThrowIfFailed(rollbackFailures, ex);
+            throw;
+        }
     }
 
     public void DisposeSession(WkHtmlToXSession session)
     {
-        session.ImageProcessor.ImageModule.Terminate();
-        session.PdfProcessor.PdfModule.Terminate();
-        session.Loader.Release();
+        var cleanupFailures = new List<Exception>();
+        NativeCleanup.Attempt(() => session.TerminateNativeModules(), cleanupFailures);
+        if (cleanupFailures.Count > 0)
+        {
+            RuntimeOwnership.Poison(cleanupFailures[0]);
+        }
+
+        NativeCleanup.Attempt(session.OwnershipLease.Dispose, cleanupFailures);
+        NativeCleanup.ThrowIfFailed(cleanupFailures);
     }
 }
 ```
 
-## Minimal migration
-
-The smallest change keeps `IWkHtmlToXEngine` and the existing work item types.
+## Engine with reentrancy guard, budgets, and pipeline coordination
 
 ```csharp
-public sealed class WkHtmlToXEngine : IWkHtmlToXEngine
+public sealed class WkHtmlToXEngine : IAsyncDisposable, IDisposable
 {
     private readonly ExecutionWorker<WkHtmlToXSession> _worker;
+    private readonly ExecutionPipelineCoordinator _pipeline;
+    private readonly ExecutionBudgetGate _budgetGate;
 
     public WkHtmlToXEngine(WkHtmlToXConfiguration configuration)
     {
-        var sessionFactory = new WkHtmlToXSessionFactory(
-            configuration,
-            new LibraryLoaderFactory());
-
-        _worker = new ExecutionWorker<WkHtmlToXSession>(
-            sessionFactory,
-            new ExecutionWorkerOptions(
-                name: "WkHtmlToX Engine Worker",
-                useStaThread: true));
-    }
-
-    public void Initialize() => _worker.Initialize();
-
-    public void AddConvertWorkItem(ConvertWorkItemBase item, CancellationToken cancellationToken)
-    {
-        Task<bool> executionTask = item switch
+        var options = new ExecutionWorkerOptions
         {
-            PdfConvertWorkItem pdf => _worker.ExecuteAsync(
-                (session, token) => session.PdfProcessor.Convert(pdf.Document, pdf.StreamFunc),
-                new ExecutionRequestOptions(recycleSessionOnFailure: true),
-                cancellationToken),
-
-            ImageConvertWorkItem image => _worker.ExecuteAsync(
-                (session, token) => session.ImageProcessor.Convert(image.Document, image.StreamFunc),
-                new ExecutionRequestOptions(recycleSessionOnFailure: true),
-                cancellationToken),
-
-            _ => Task.FromException<bool>(
-                new NotSupportedException($"Unsupported item type: {item.GetType().FullName}")),
+            Name = "WkHtmlToX Engine Worker",
+            UseStaThread = true,
+            RejectReentrantCalls = true,
+            ShutdownMode = ExecutionShutdownMode.Drain,
         };
 
-        _ = executionTask.ContinueWith(
-            task =>
-            {
-                if (task.IsCanceled)
-                {
-                    item.TaskCompletionSource.TrySetCanceled();
-                    return;
-                }
+        _worker = new ExecutionWorker<WkHtmlToXSession>(
+            new WkHtmlToXSessionFactory(configuration),
+            options);
 
-                if (task.IsFaulted)
-                {
-                    item.TaskCompletionSource.TrySetException(task.Exception!.InnerExceptions);
-                    return;
-                }
+        _pipeline = ExecutionPipelineCoordinator.ForDispatcher(
+            _worker,
+            ownsDispatcher: true,
+            defaultShutdownMode: ExecutionShutdownMode.Drain,
+            disposeTimeout: options.DisposeTimeout);
 
-                item.TaskCompletionSource.TrySetResult(task.Result);
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        _budgetGate = new ExecutionBudgetGate(
+            maxConcurrentOperations: configuration.MaxConcurrentOperations,
+            maxTotalBytes: configuration.MaxTotalBufferedBytes,
+            maxBytesPerReservation: configuration.MaxBytesPerDocument);
     }
 
-    public void Dispose() => _worker.Dispose();
+    public Task InitializeAsync(CancellationToken cancellationToken = default) =>
+        _worker.InitializeAsync(cancellationToken);
+
+    public async Task<byte[]> ConvertPdfAsync(
+        WkHtmlToXDocument document,
+        CancellationToken cancellationToken = default)
+    {
+        using var pipelineLease = _pipeline.Enter();
+        if (!_budgetGate.TryAcquire(document.EstimatedBytes, out var budgetLease))
+        {
+            throw new InvalidOperationException("WkHtmlToX concurrency or byte budget exceeded.");
+        }
+
+        using (budgetLease)
+        {
+            _pipeline.ThrowIfPendingCancellationRequested();
+            return await _worker.ExecuteAsync(
+                (session, token) => session.ConvertPdf(document, token),
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public Task ShutdownAsync(
+        ExecutionShutdownMode? shutdownMode = null,
+        CancellationToken cancellationToken = default) =>
+        _pipeline.ShutdownAsync(shutdownMode, cancellationToken);
+
+    public ValueTask DisposeAsync() => _pipeline.DisposeAsync();
+
+    public void Dispose() => _pipeline.Dispose();
 }
 ```
 
-## What disappears from the engine
+## What disappears from `WkHtmlToX`
 
-After the migration, `WkHtmlToXEngine` no longer needs to own:
+With `AdaskoTheBeAsT.Interop` `6.0.0`, `WkHtmlToX` no longer needs bespoke implementations of:
 
-- `_blockingCollection`
-- `_cancellationTokenSource`
-- `_workerThread`
-- `WorkerContext`
-- `Process`
-- `InitializeInProcessingThread`
-- `CleanupProcessingThreadState`
-- `CancelPendingWorkItems`
-- `FailPendingWorkItems`
-- most of the disposal/thread orchestration code
-
-That logic is either generic worker logic or session-factory logic.
-
-## Recommended behavior for WkHtml
-
-For WkHtml specifically, the worker should usually be configured like this:
-
-- `useStaThread: true` on Windows to preserve current thread behavior
-- if `useStaThread` is enabled on non-Windows, the flag is ignored
-- `recycleSessionOnFailure: true` for each conversion request
-- optionally set `maxOperationsPerSession` if you want periodic native reset
-
-That gives this runtime flow:
-
-1. callers enqueue PDF/image work concurrently
-2. `ExecutionWorker<WkHtmlToXSession>` serializes all work onto one dedicated thread
-3. the first call to `Initialize()` or first queued item creates the WkHtml session
-4. conversions reuse the same loaded native state
-5. if a conversion fails and recycle is enabled, the session is terminated and recreated on the next request
-
-## Preferred next step after minimal migration
-
-The minimal migration keeps the current `ConvertWorkItemBase` + visitor-oriented design.
-
-The cleaner end state is to remove the visitor/work-item abstraction from WkHtml completely and let higher layers call:
-
-- `ConvertPdfAsync(...)`
-- `ConvertImageAsync(...)`
-
-Those methods would directly call `_worker.ExecuteAsync(...)` and return the resulting task, which makes the WkHtml engine much thinner and makes `ExecutionWorker<TSession>` the single place responsible for queueing, threading, and lifecycle.
+- dedicated thread management, startup handshake, and work-item queueing
+- thread-local reentrancy checks and worker-thread self-deadlock guards
+- process-global native runtime ownership and poison flags
+- process-pinned native library caching and path-conflict verification
+- multi-step rollback exception collection (`NativeCleanup`)
+- concurrency-slot and byte-budget reservation counters (`ExecutionBudgetGate`)
+- whole-pipeline admission, `CancelPending` signalling, and drained teardown (`ExecutionPipelineCoordinator`)
+- hand-written `delegate*` / `UnmanagedFunctionPointer` boilerplate for `wkhtmltox` exports (`[NativeApi]` / `[NativeExport]` / `[NativeUtf8]`)

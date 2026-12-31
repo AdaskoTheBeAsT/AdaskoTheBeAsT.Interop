@@ -182,7 +182,7 @@ public sealed class WorkerSlotAllocator
         var table = _threadStickySlots;
         if (table is null)
         {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             table = [];
 #else
             table = new ConditionalWeakTable<WorkerSlotAllocator, StrongBox<int>>();

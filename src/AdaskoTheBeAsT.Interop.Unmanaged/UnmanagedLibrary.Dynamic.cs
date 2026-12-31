@@ -20,7 +20,7 @@ public sealed partial class UnmanagedLibrary
             nameof(RawCallTarget.Address),
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)!.GetMethod!;
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private static readonly ConditionalWeakTable<Type, Lazy<DynamicMethod>[]> _rawCallThunks = [];
 
     private static readonly ConditionalWeakTable<Type, Lazy<Type>> _proxyDelegateTypes = [];
@@ -30,7 +30,7 @@ public sealed partial class UnmanagedLibrary
     private static readonly ConditionalWeakTable<Type, Lazy<Type>> _proxyDelegateTypes = new();
 #endif
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode("Creates an IL-emitted unmanaged call thunk.")]
     [RequiresUnreferencedCode("Inspects delegate signatures and nested struct fields.")]
 #endif
@@ -47,7 +47,7 @@ public sealed partial class UnmanagedLibrary
         return invoke.CreateDelegate(delegateType, new RawCallTarget(ptr)) as T;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode("Creates an IL-emitted unmanaged call thunk.")]
     [RequiresUnreferencedCode("Inspects delegate signatures and nested struct fields.")]
 #endif
@@ -61,7 +61,7 @@ public sealed partial class UnmanagedLibrary
         ];
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode("Creates an IL-emitted unmanaged call thunk.")]
     [RequiresUnreferencedCode("Inspects delegate signatures and nested struct fields.")]
 #endif
@@ -74,7 +74,7 @@ public sealed partial class UnmanagedLibrary
             LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode("Creates an IL-emitted unmanaged call thunk.")]
     [RequiresUnreferencedCode("Inspects delegate signatures and nested struct fields.")]
 #endif
@@ -116,7 +116,7 @@ public sealed partial class UnmanagedLibrary
 
     private static void EnsureDynamicCode()
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         if (!RuntimeFeature.IsDynamicCodeSupported)
         {
             throw new PlatformNotSupportedException(
@@ -126,7 +126,7 @@ public sealed partial class UnmanagedLibrary
 #endif
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode("Creates a callback proxy delegate type.")]
     [RequiresUnreferencedCode("Inspects the runtime delegate's Invoke signature.")]
 #endif
@@ -151,7 +151,7 @@ public sealed partial class UnmanagedLibrary
         return result;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode("Emits a callback proxy assembly.")]
     [RequiresUnreferencedCode("Copies the runtime delegate signature and interop metadata.")]
 #endif
@@ -160,7 +160,7 @@ public sealed partial class UnmanagedLibrary
         var name = "UnmanagedCallback_" + Guid.NewGuid().ToString("N");
         var proxyAssembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName(name),
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             AssemblyBuilderAccess.RunAndCollect);
 #else
             AssemblyBuilderAccess.Run);

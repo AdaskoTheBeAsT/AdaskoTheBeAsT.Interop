@@ -425,7 +425,7 @@ public sealed class ExecutionDispatcherExtensionsTest
 
     private static Task CancelAsync(CancellationTokenSource cts)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return cts.CancelAsync();
 #else
         cts.Cancel();
@@ -475,6 +475,11 @@ public sealed class ExecutionDispatcherExtensionsTest
         {
         }
 
+        public Task ShutdownAsync(
+            ExecutionShutdownMode? shutdownMode = null,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
         public ValueTask DisposeAsync() => default;
 
         public Task ExecuteAsync(
@@ -482,7 +487,7 @@ public sealed class ExecutionDispatcherExtensionsTest
             ExecutionRequestOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(action);
 #else
             if (action is null)
@@ -512,7 +517,7 @@ public sealed class ExecutionDispatcherExtensionsTest
             ExecutionRequestOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(action);
 #else
             if (action is null)

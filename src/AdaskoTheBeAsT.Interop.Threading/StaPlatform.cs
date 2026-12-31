@@ -2,7 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -10,7 +10,7 @@ using System.Threading;
 namespace AdaskoTheBeAsT.Interop.Threading;
 
 // Instance-scoped seam, never a mutable process-wide native hook.
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 internal class StaPlatform

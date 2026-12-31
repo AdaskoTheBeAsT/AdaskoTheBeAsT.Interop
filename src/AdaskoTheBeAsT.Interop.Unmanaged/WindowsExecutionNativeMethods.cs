@@ -44,7 +44,7 @@ internal static class WindowsExecutionNativeMethods
     internal static extern uint GetThreadErrorMode();
 
     [SuppressUnmanagedCodeSecurity]
-    [DllImport(KernelLib, ExactSpelling = true, SetLastError = true, EntryPoint = nameof(SetThreadErrorMode))]
+    [DllImport(KernelLib, ExactSpelling = true, EntryPoint = nameof(SetThreadErrorMode))]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetThreadErrorMode(
         uint dwNewMode,

@@ -13,7 +13,7 @@ internal static class ThrowHelper
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ThrowIfDisposed(bool condition, object instance)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ObjectDisposedException.ThrowIf(condition, instance);
 #else
         if (condition)
@@ -29,7 +29,7 @@ internal static class ThrowHelper
 #pragma warning restore S3236
         where T : class
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning disable S3236
         ArgumentNullException.ThrowIfNull(argument, paramName);
 #pragma warning restore S3236
@@ -48,7 +48,7 @@ internal static class ThrowHelper
     public static void ThrowIfNullOrWhiteSpace(string? argument, string paramName)
 #pragma warning restore S3236
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning disable S3236
         ArgumentException.ThrowIfNullOrWhiteSpace(argument, paramName);
 #pragma warning restore S3236

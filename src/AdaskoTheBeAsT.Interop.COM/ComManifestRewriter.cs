@@ -377,7 +377,7 @@ public sealed class ComManifestRewriter
     {
         ThrowHelper.ThrowIfNullOrWhiteSpace(value, paramName);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         var containsParentSegment = value.Contains("..", StringComparison.Ordinal);
 #else
         var containsParentSegment = value.IndexOf("..", StringComparison.Ordinal) >= 0;

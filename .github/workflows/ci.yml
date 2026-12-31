@@ -18,6 +18,7 @@ jobs:
     uses: AdaskoTheBeAsT/github-actions/.github/workflows/dotnet-build-sonarqube-nuget.yml@v2
     with:
       dotnet_versions: ${{ vars.DOTNET_VERSIONS }}
+      run_resharper_inspectcode: false
       runs_on: ${{ vars.RUNS_ON }}
       solution_name: ${{ vars.SOLUTION_NAME }}
       sonar_organization: ${{ vars.SONAR_ORGANIZATION }}
@@ -98,6 +99,7 @@ jobs:
             -o $stageDir
           & scripts/ci/Verify-ReleasePackages.ps1 -Tag "v$version" -PackageDirectory $stageDir -FailOnUnknownTag
           & scripts/unmanaged/Validate-Package.ps1 -Directory $stageDir
+          & scripts/ci/Test-PackedGeneratorConsumer.ps1 -PackageDirectory $stageDir -Version $version -Configuration Release
           & scripts/unmanaged/Verify-DeterministicBuild.ps1
           & scripts/ci/Test-ReleaseAllowlist.ps1
 
@@ -202,7 +204,7 @@ jobs:
           name: ${{ needs.build.outputs.nuget_artifact_name }}
           path: artifacts/nuget
 
-      - name: Verify release tag and 7-package allowlist
+      - name: Verify release tag and 8-package allowlist
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

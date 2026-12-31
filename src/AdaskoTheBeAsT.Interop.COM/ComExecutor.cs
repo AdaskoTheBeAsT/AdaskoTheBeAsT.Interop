@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// Delegates every call to the static <see cref="Executor"/> with an immutable default policy, so it is safe
 /// to register as a singleton.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public sealed class ComExecutor : IComActivationExecutor

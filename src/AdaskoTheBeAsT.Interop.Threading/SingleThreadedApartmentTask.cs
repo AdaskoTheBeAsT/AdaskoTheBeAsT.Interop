@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using System.Runtime.ExceptionServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -15,7 +15,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// perform a bounded final message pump, and uninitialize COM/OLE before completing.
 /// </summary>
 /// <remarks>Delegates must be synchronous. Neither async lambdas nor Unwrap preserve STA affinity across awaits.</remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class SingleThreadedApartmentTask
@@ -399,7 +399,7 @@ public static class SingleThreadedApartmentTask
 
     private static void ValidateDelegate(Delegate work, string parameterName)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning disable S3236 // Preserve the public parameter name through this shared guard.
         ArgumentNullException.ThrowIfNull(work, parameterName);
 #pragma warning restore S3236

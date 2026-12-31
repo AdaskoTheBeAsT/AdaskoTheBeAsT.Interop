@@ -6,23 +6,36 @@ Load the right native library at runtime, call its exports, and keep callbacks
 alive without scattering loader plumbing throughout your .NET application.
 Windows, Linux, and macOS, with the platform details spelled out below.
 
-**New in 5.1:** Pass `WorkerSlotLease.Generation` to `IsolatedLibrarySetOptions`
-to distinguish successive uses of a slot. Use one allocator per isolation namespace.
-For required native functions, use `library.GetRequiredUnmanagedFunction<TDelegate>(name)`
-and keep the library open for the lifetime of the delegate.
-See [ADR 0010](docs/adr/0010-worker-generations-and-required-delegates.md).
+**New in 6.0:** Cross-platform RID-aware library probing (`NativeLibraryPathResolver`,
+`NativeLibraryPathResolutionOptions`), exception-safe `UnmanagedLibrary.LoadAndBind<TBinding>`,
+shared native memory contracts (`NativeUtf8View`, `NativeUtf8Input` with
+`ValidateNoEmbeddedNull`, `NativeMemoryValidation`, `DependentSafeHandle`,
+`UnmanagedScratchBuffer.AllocateCopy`), reverse-interop callback lifecycle
+contracts (`NativeCallbackExceptionBoundary`, `NativeCallbackStateSlot<TState>`,
+`NativeCallbackTokenTable<TState>`, `NativeCallbackShutdownCoordinator`), and
+instance-bound `[NativeApi]` / `[NativeExport]` source generation via the standalone
+development-only analyzer package `AdaskoTheBeAsT.Interop.Unmanaged.Generators`
+(`ATI0001`–`ATI0005`, `ATI0012`, `ATI0015`–`ATI0019`).
+See the [Source Generator & Native ABI Guide](generators.md),
+[ADR 0011](adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md), and
+[ADR 0012](adr/0012-instance-bound-native-api-source-generator.md).
+
+**Included from 5.1:** Pass `WorkerSlotLease.Generation` to `IsolatedLibrarySetOptions`
+to distinguish successive uses of a slot, and use
+`library.GetRequiredUnmanagedFunction<TDelegate>(name)` for required typed exports
+([ADR 0010](adr/0010-worker-generations-and-required-delegates.md)).
 
 [![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Unmanaged.svg)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/AdaskoTheBeAsT.Interop.Unmanaged.svg)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 ![Target frameworks](https://img.shields.io/badge/.NET-10%20%7C%2011-512BD4?logo=dotnet)
 ![Framework targets](https://img.shields.io/badge/.NET_Framework-4.7.2%20%7C%204.8%20%7C%204.8.1-512BD4)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-blue)
 
 ### 🔬 Code quality
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Unmanaged&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Unmanaged)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Unmanaged&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Unmanaged&metric=coverage)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)
 
 > 🎉 **Welcome to 5.0.0!** Native `.NET 11` (`net11.0`) package support alongside
 > `.NET 10` and `.NET Framework 4.7.2–4.8.1`, plus `GetRequiredExport`, Windows
@@ -45,6 +58,9 @@ See [ADR 0010](docs/adr/0010-worker-generations-and-required-delegates.md).
 - [🌍 Supported frameworks and platforms](#supported-frameworks-and-platforms)
 - [🪝 Callbacks](#callbacks)
 - [⚡ Raw function pointers](#raw-function-pointers)
+- [⚙️ Source generator (`[NativeApi]` / `[NativeExport]`)](generators.md)
+- [🔤 String & native type mapping cookbook](type-mapping-samples.md)
+- [🐳 Windows Nano Server 2025 cooperation](../nanoserver.md)
 - [🧩 Per-worker DLL isolation, companion staging, and PE patching (Windows)](#isolation-and-pe-patching)
 - [🔬 Runtime IAT redirection and verified module memory (Windows)](#loaded-module-memory)
 - [🔢 Worker slots, pinned caches, scratch buffers, and fixed byte strings](#slots-caches-and-byte-strings)
@@ -92,6 +108,10 @@ One command gets you the latest published NuGet package:
 
 ```shell
 dotnet add package AdaskoTheBeAsT.Interop.Unmanaged
+
+# Optional: compile-time [NativeApi] / [NativeExport] source generator & raw-ABI analyzer
+# (development-only analyzer package; zero runtime or Roslyn assemblies deployed)
+dotnet add package AdaskoTheBeAsT.Interop.Unmanaged.Generators
 ```
 
 XML API docs come with the package, so IntelliSense can help along the way.
@@ -128,7 +148,7 @@ delegate uint GetCurrentProcessId();
 The same lookup API works with `.so` and `.dylib` files on Linux and macOS.
 Library names, export names, signatures, and calling conventions must match the
 native library on each platform. For a complete cross-platform example using the
-repository's native fixture, see [consumer smoke tests](samples/README.md).
+repository's native fixture, see [consumer smoke tests](../../samples/README.md).
 
 ### 2. Probe for an optional export
 
@@ -200,7 +220,7 @@ Windows honors `LoadLibraryFlags`, with the default bare-name adjustment describ
 Modern non-Windows loading follows the runtime's behavior; only the legacy
 fallback explicitly requests `RTLD_NOW`.
 
-**Targeting is not execution evidence.** The [validation notes](docs/validation.md)
+**Targeting is not execution evidence.** The [validation notes](validation.md)
 record local Windows validation passes and remaining cross-platform CI gaps.
 
 Mono execution remains unverified. Modern musl/Alpine execution is also
@@ -221,7 +241,7 @@ managed callback a lifetime that covers every native call.
 a proxy. Prefer a concrete, non-generic delegate with an explicit calling
 convention.
 
-This complete example uses the repository's [native fixture](test/native/README.md).
+This complete example uses the repository's [native fixture](../../test/native/unmanaged/README.md).
 Pass its absolute path as `args[0]`: `fixture.dll`, `libfixture.so`, or
 `libfixture.dylib`. The expected output is `42`.
 
@@ -264,8 +284,8 @@ If native code stores a callback after the registration call returns, a local
 3. Wait for all in-flight callbacks to finish.
 4. Release the managed root, then unload the module only when nothing else uses it.
 
-See the compilable [retained callback example](samples/NativeSmoke/RetainedCallback.cs)
-and [isolated lifecycle checks](samples/NativeSmoke/LifetimeChecks.cs). The
+See the compilable [retained callback example](../../samples/NativeSmoke/RetainedCallback.cs)
+and [isolated lifecycle checks](../../samples/NativeSmoke/LifetimeChecks.cs). The
 fixture's unregister operation waits synchronously; another SDK may require a
 separate wait.
 
@@ -367,18 +387,13 @@ var options = new IsolatedLibrarySetOptions
     RequireAsciiWorkerPaths = true,
     Modules =
     [
-        new IsolatedModuleSpecification
+        new IsolatedModuleSpecification("runtime", "DFORRT.dll")
         {
-            LogicalName = "runtime",
-            SourceFileName = "DFORRT.dll",
-            RenameForWorker = true,         // -> DFA100.dll (same 10-byte ASCII length, process-unique)
-            RewriteExportModuleName = true, // updates IMAGE_EXPORT_DIRECTORY.Name in the same pass
+            AlwaysRenameWithWorkerSuffix = true, // -> DFA100.dll (same 10-byte ASCII length, process-unique)
+            RewriteExportModuleName = true,      // updates IMAGE_EXPORT_DIRECTORY.Name in the same pass
         },
-        new IsolatedModuleSpecification
+        new IsolatedModuleSpecification("engine", "Engine.dll")
         {
-            LogicalName = "engine",
-            SourceFileName = "Engine.dll",
-            Dependencies = ["runtime"],
             RewriteDelayImports = true,
             ImportModuleRemovals =
             [
@@ -671,6 +686,12 @@ Here's the toolbox. All types live in the
 | `NativeByteString` | Fixed-width NUL-terminated ASCII/Latin-1, Fortran space-padded ASCII, and Delphi `ShortString` byte-buffer marshaling. New in 5.0.0. |
 | `PinnedLibraryCache<TKey, THandles>` / `UnmanagedScratchBuffer` | Single-flight fault-evicting process-lifetime handle cache and `SafeBuffer`-backed unmanaged scratch memory. New in 5.0.0. |
 | `NativeExecutionGuard` / `NativeExecutionScope` | Thread-affine FPU/SSE trap masking, sticky-flag clearing, and error-mode control. New in 5.0.0. |
+| `NativeLibraryPathResolver` / `NativeLibraryPathResolutionOptions` | Cross-platform RID-aware native library probing (Windows/Linux/musl/macOS) with configured path/directory overrides and fallback candidates. New in 6.0.0. |
+| `UnmanagedLibrary.LoadAndBind<TBinding>(...)` | Exception-safe load-and-bind helper that disposes the `UnmanagedLibrary` automatically if binding fails. New in 6.0.0. |
+| `NativeUtf8View` / `NativeUtf8Input` / `NativeUtf8Scope` / `NativeMemoryValidation` | Zero-copy borrowed UTF-8 views (distinguishing null vs non-null empty), scoped NUL-terminated UTF-8 marshaling (`ValidateNoEmbeddedNull`), and explicit pointer/length guards. New in 6.0.0. |
+| `DependentSafeHandle` | `SafeHandle` base class keeping a parent `SafeHandle` or `IDisposable` owner alive until child teardown completes. New in 6.0.0. |
+| `NativeCallbackExceptionBoundary` / `NativeCallbackStateSlot<TState>` / `NativeCallbackTokenTable<TState>` / `NativeCallbackShutdownCoordinator` | Reverse-interop exception capture, nested thread-scoped callback state, generation-guarded `void*` tokens, and synchronized callback shutdown barriers. New in 6.0.0. |
+| `[NativeApi]` / `[NativeExport]` (+ `AdaskoTheBeAsT.Interop.Unmanaged.Generators`) | Instance-bound incremental Roslyn source generator emitting cached `delegate* unmanaged[Cdecl\|Stdcall]` (or `.NET Framework` concrete delegates), `Has<Method>` optional checks, and `ATI0001`–`ATI0019` compile-time ABI diagnostics. New in 6.0.0. |
 
 `SafeLibraryHandle` owns the native module. `LoadLibraryFlags` mirrors Windows
 `LoadLibraryEx` flags. `DelegatePin.Ptr` exposes a scoped callback pointer.
@@ -754,12 +775,12 @@ The package as a whole is **not advertised as AOT-compatible**.
 | Generic callback proxies, `GetFunctionPointerForDelegate`, and `PinDelegate` | Public helpers carry dynamic-code and reflection annotations on modern targets. Generic proxies need preserved metadata when trimmed and cannot be generated under NativeAOT. |
 | Raw `calli` delegate wrapper | Requires dynamic code and reflected signature metadata; throws under NativeAOT. |
 
-The [consumer sample](samples/README.md) demonstrates trimmed and NativeAOT paths
+The [consumer sample](../../samples/README.md) demonstrates trimmed and NativeAOT paths
 and expected dynamic-code rejection. See the [migration guide](MIGRATION.md#trimming-and-nativeaot)
 for alternatives to warning suppression.
 
 Modern callback proxies use weak-key caching and collectible generated assemblies.
-The [collectible-context test](test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test/CollectibleCallbackTests.cs)
+The [collectible-context test](../../test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test/CollectibleCallbackTests.cs)
 checks plugin unload behavior after callbacks are released. Legacy generated
 assemblies are not collectible; weak keys alone cannot unload them.
 
@@ -769,7 +790,7 @@ assemblies are not collectible; weak keys alone cannot unload them.
 
 Want to try the latest changes or contribute a fix? Here's the local setup.
 
-Building from source requires the SDK pinned in [global.json](global.json)
+Building from source requires the SDK pinned in [global.json](../../global.json)
 (currently .NET SDK `11.0.100`). Native tests also require CMake 3.20+ and a C
 compiler. On Windows, install the Visual Studio C++ build tools and ensure
 `cmake` is on `PATH`, or pass `-p:CMakeCommand="<path-to-cmake.exe>"` when building.
@@ -778,8 +799,8 @@ Install the .NET 10 runtime alongside .NET SDK 11.0.100 to run all test targets.
 From the repository root on Windows:
 
 ```powershell
-dotnet build .\AdaskoTheBeAsT.Interop.Unmanaged.slnx -c Release
-dotnet test --solution .\AdaskoTheBeAsT.Interop.Unmanaged.slnx -c Release --no-build
+dotnet build .\AdaskoTheBeAsT.Interop.slnx -c Release
+dotnet test --solution .\AdaskoTheBeAsT.Interop.slnx -c Release --no-build
 ```
 
 For one modern target, including on Linux/macOS:
@@ -796,19 +817,23 @@ non-Windows runtimes.
 
 More information:
 
-- [Native fixture and toolchain](test/native/README.md)
-- [Trimmed, NativeAOT, and retained-callback samples](samples/README.md)
-- [Callback benchmarks](benchmarks/README.md)
-- [Historical validation evidence and remaining gaps](docs/validation.md)
-- [ADR 0001: DelegatePin constraints, explicit IntPtr types, and 4.0.1 validation alignment](docs/adr/0001-delegate-pin-constraints-and-analyzer-baseline.md)
-- [ADR 0002: .NET 11 upgrade, C# 14 polyfills, and 5.0.0 target framework lifecycle](docs/adr/0002-net11-upgrade-and-target-framework-lifecycle.md)
-- [ADR 0003: Zero-dependency verified PE32 and PE32+ image editor](docs/adr/0003-verified-pe-image-editor.md)
-- [ADR 0004: Per-worker native DLL graph isolation and lease-based stale directory sweeping](docs/adr/0004-isolated-native-library-sets-and-directory-leases.md)
-- [ADR 0005: Thread-affine FPU and error-mode execution guards and raw export ergonomics](docs/adr/0005-native-execution-guards-and-export-ergonomics.md)
-- [ADR 0006: PE export-name rewrites, import-descriptor compaction, verified string patches, and LargeAddressAware apphost stamping](docs/adr/0006-pe-export-rewrites-import-compaction-and-string-patches.md)
-- [ADR 0007: Loaded-module runtime IAT redirection, verified in-memory RVA primitives, and module provenance](docs/adr/0007-loaded-module-iat-redirection-and-provenance.md)
-- [ADR 0008: Pre-DllMain companion file staging, path-constraint preflight, and process-lifetime module pinning](docs/adr/0008-companion-staging-path-guards-and-process-lifetime-pinning.md)
-- [ADR 0009: Bounded two-digit worker slot leasing, fixed-buffer native byte strings, and pinned library caches](docs/adr/0009-worker-slot-leasing-native-byte-strings-and-pinned-caches.md)
+- [Native fixture and toolchain](../../test/native/unmanaged/README.md)
+- [Trimmed, NativeAOT, and retained-callback samples](../../samples/README.md)
+- [Callback benchmarks](../../benchmarks/CallbackBenchmarks/README.md)
+- [Historical validation evidence and remaining gaps](validation.md)
+- [ADR 0001: DelegatePin constraints, explicit IntPtr types, and 4.0.1 validation alignment](adr/0001-delegate-pin-constraints-and-analyzer-baseline.md)
+- [ADR 0002: .NET 11 upgrade, C# 14 polyfills, and 5.0.0 target framework lifecycle](adr/0002-net11-upgrade-and-target-framework-lifecycle.md)
+- [ADR 0003: Zero-dependency verified PE32 and PE32+ image editor](adr/0003-verified-pe-image-editor.md)
+- [ADR 0004: Per-worker native DLL graph isolation and lease-based stale directory sweeping](adr/0004-isolated-native-library-sets-and-directory-leases.md)
+- [ADR 0005: Thread-affine FPU and error-mode execution guards and raw export ergonomics](adr/0005-native-execution-guards-and-export-ergonomics.md)
+- [ADR 0006: PE export-name rewrites, import-descriptor compaction, verified string patches, and LargeAddressAware apphost stamping](adr/0006-pe-export-rewrites-import-compaction-and-string-patches.md)
+- [ADR 0007: Loaded-module runtime IAT redirection, verified in-memory RVA primitives, and module provenance](adr/0007-loaded-module-iat-redirection-and-provenance.md)
+- [ADR 0008: Pre-DllMain companion file staging, path-constraint preflight, and process-lifetime module pinning](adr/0008-companion-staging-path-guards-and-process-lifetime-pinning.md)
+- [ADR 0009: Bounded two-digit worker slot leasing, fixed-buffer native byte strings, and pinned library caches](adr/0009-worker-slot-leasing-native-byte-strings-and-pinned-caches.md)
+- [Source generator & native ABI guide (`[NativeApi]` / `[NativeExport]`)](generators.md) — C/C++, Delphi/Pascal, VB6/PowerBASIC, Fortran, and Rust C-ABI type mappings plus `ATI0001`–`ATI0019` diagnostics.
+- [ADR 0010: Issue worker generations and required typed delegates](adr/0010-worker-generations-and-required-delegates.md)
+- [ADR 0011: Shared native memory and callback lifecycle contracts](adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md)
+- [ADR 0012: Instance-bound native API source generator and raw-ABI diagnostics](adr/0012-instance-bound-native-api-source-generator.md)
 - [Changelog](CHANGELOG.md) and [migration guide](MIGRATION.md)
 
 ### 🤝 Contributing
@@ -824,7 +849,7 @@ welcome, including documentation improvements.
 
 ## 📄 License
 
-[MIT](LICENSE).
+[MIT](../../LICENSE).
 
 ---
 

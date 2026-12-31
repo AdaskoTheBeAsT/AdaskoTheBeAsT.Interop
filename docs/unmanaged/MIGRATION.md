@@ -259,7 +259,7 @@ For callbacks stored by native code:
 Keep these operations serialized according to the native SDK's contract. Do not
 wait for callback completion from inside a callback if that can deadlock.
 Translate exceptions into the SDK's error convention inside the callback.
-The [retained callback sample](samples/NativeSmoke/RetainedCallback.cs) demonstrates
+The [retained callback sample](../../samples/NativeSmoke/RetainedCallback.cs) demonstrates
 this ordering with an unregister operation that also waits.
 
 ### Trimming and NativeAOT
@@ -291,7 +291,7 @@ signature; choosing a no-emission API is not a guarantee of universal AOT suppor
 
 When retaining dynamic proxy generation in a trimmed JIT application, preserve
 the delegate and marshaling metadata it inspects. Review the
-[consumer sample](samples/README.md) for narrowly scoped examples and test the
+[consumer sample](../../samples/README.md) for narrowly scoped examples and test the
 published application, not only a normal debug build.
 
 ### Repository contributors
@@ -300,15 +300,14 @@ The checkout now uses .NET SDK `11.0.100` and Microsoft.Testing.Platform through
 `global.json`, with xUnit v3. Use explicit project/solution options:
 
 ```powershell
-dotnet build .\AdaskoTheBeAsT.Interop.Unmanaged.slnx -c Release
-dotnet test --solution .\AdaskoTheBeAsT.Interop.Unmanaged.slnx -c Release --no-build
+dotnet build .\AdaskoTheBeAsT.Interop.slnx -c Release
+dotnet test --solution .\AdaskoTheBeAsT.Interop.slnx -c Release --no-build
 ```
 
-These commands require the [native test toolchain](test/native/README.md).
-`test/Validate-Package.ps1` and `test/Verify-DeterministicBuild.ps1` validate the
-seven `5.0.x` targets (`net11.0`, `net10.0`, `net9.0`, `net8.0`, `net481`, `net48`, `net472`);
-see the [validation notes](docs/validation.md) for current local evidence and
-remaining platform gaps.
+These commands require the [native test toolchain](../../test/native/unmanaged/README.md).
+`scripts/unmanaged/Validate-Package.ps1` and `scripts/unmanaged/Verify-DeterministicBuild.ps1`
+validate package metadata and deterministic builds; see the [validation notes](validation.md)
+for local evidence and remaining platform gaps.
 
 ## Upgrading from 1.x or 2.x
 

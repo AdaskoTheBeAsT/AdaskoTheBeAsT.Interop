@@ -151,7 +151,7 @@ public static class TaskExtension
         return ExecuteCooperativeTaskAsync(operation, timeout, cancellationToken);
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     /// <summary>
     /// Waits for a <see cref="ValueTask"/> to complete within <paramref name="timeout"/> while consuming any underlying
     /// <c>IValueTaskSource</c> strictly once and avoiding heap allocation when already completed successfully.
@@ -323,7 +323,7 @@ public static class TaskExtension
 
     private static void Validate(Task task, TimeSpan timeout)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(task);
 #else
         if (task is null)
@@ -336,7 +336,7 @@ public static class TaskExtension
 
     private static void ValidateOperation(Delegate operation, TimeSpan timeout)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(operation);
 #else
         if (operation is null)
@@ -529,7 +529,7 @@ public static class TaskExtension
     }
 #pragma warning restore IDISP007, VSTHRD003
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private static void ConsumeOrObserveAbandoned(ValueTask task)
     {
         if (task.IsCompletedSuccessfully)

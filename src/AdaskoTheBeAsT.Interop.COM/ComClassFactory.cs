@@ -2,7 +2,7 @@ using System;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -16,7 +16,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// <c>DllGetClassObject</c> and <c>IClassFactory::CreateInstance</c>, completely bypassing global
 /// <c>CoRegisterClassObject</c> tables, WinSxS activation stacks, and <c>HKCR</c>/<c>HKLM</c> registry lookups.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class ComClassFactory

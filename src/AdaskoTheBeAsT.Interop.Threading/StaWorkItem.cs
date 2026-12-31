@@ -1,5 +1,5 @@
 using System;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace AdaskoTheBeAsT.Interop.Threading;
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 internal sealed class StaWorkItem<T> : IStaWorkItem
@@ -18,6 +18,8 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
     private const int CanceledState = 3;
 
     private readonly CancellationToken _cancellationToken;
+
+    private readonly CancellationToken _callerCancellationToken;
 
     private readonly TaskCompletionSource<T?> _taskCompletionSource =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -30,10 +32,15 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
 
     private int _state = PendingState;
 
-    public StaWorkItem(Func<T?> work, CancellationToken cancellationToken, Action? onPendingCanceled = null)
+    public StaWorkItem(
+        Func<T?> work,
+        Action? onPendingCanceled = null,
+        CancellationToken cancellationToken = default,
+        CancellationToken callerCancellationToken = default)
     {
         _work = work ?? throw new ArgumentNullException(nameof(work));
         _cancellationToken = cancellationToken;
+        _callerCancellationToken = callerCancellationToken;
         _onPendingCanceled = onPendingCanceled;
 
         _cancellationRegistration = cancellationToken.CanBeCanceled
@@ -55,11 +62,11 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
 
         // Re-check just before invoking the delegate: the token could have been canceled
         // between dequeue and here; bail out early rather than running user code.
-        if (_cancellationToken.IsCancellationRequested)
+        if (TryGetCanceledToken(out var preCanceledToken))
         {
             _work = null;
             _onPendingCanceled = null;
-            _taskCompletionSource.TrySetCanceled(_cancellationToken);
+            _taskCompletionSource.TrySetCanceled(preCanceledToken);
             Interlocked.Exchange(ref _state, CanceledState);
             _cancellationRegistration.Dispose();
             return;
@@ -72,9 +79,9 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
             // If cancellation was requested while the work was running, surface it
             // as a cancellation rather than a successful result (cooperative model:
             // only kicks in if the user code itself did not throw OperationCanceledException).
-            if (_cancellationToken.IsCancellationRequested)
+            if (TryGetCanceledToken(out var postCanceledToken))
             {
-                _taskCompletionSource.TrySetCanceled(_cancellationToken);
+                _taskCompletionSource.TrySetCanceled(postCanceledToken);
             }
             else
             {
@@ -82,9 +89,15 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
             }
         }
         catch (OperationCanceledException oce) when (oce.CancellationToken == _cancellationToken
-                                                     || _cancellationToken.IsCancellationRequested)
+                                                     || (_callerCancellationToken.CanBeCanceled
+                                                         && oce.CancellationToken == _callerCancellationToken)
+                                                     || _cancellationToken.IsCancellationRequested
+                                                     || _callerCancellationToken.IsCancellationRequested)
         {
-            _taskCompletionSource.TrySetCanceled(_cancellationToken);
+            var token = TryGetCanceledToken(out var canceledToken)
+                ? canceledToken
+                : oce.CancellationToken;
+            _taskCompletionSource.TrySetCanceled(token);
         }
         catch (Exception ex)
         {
@@ -151,5 +164,23 @@ internal sealed class StaWorkItem<T> : IStaWorkItem
             _onPendingCanceled = null;
             _taskCompletionSource.TrySetCanceled(_cancellationToken);
         }
+    }
+
+    private bool TryGetCanceledToken(out CancellationToken canceledToken)
+    {
+        if (_cancellationToken.IsCancellationRequested)
+        {
+            canceledToken = _cancellationToken;
+            return true;
+        }
+
+        if (_callerCancellationToken.IsCancellationRequested)
+        {
+            canceledToken = _callerCancellationToken;
+            return true;
+        }
+
+        canceledToken = default;
+        return false;
     }
 }

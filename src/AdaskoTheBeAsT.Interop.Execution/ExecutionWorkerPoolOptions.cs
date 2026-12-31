@@ -133,6 +133,14 @@ public sealed class ExecutionWorkerPoolOptions
     /// </summary>
     public Func<int, IDisposable?>? CreateWorkerThreadScope { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether lifecycle and execution calls originating
+    /// from any owned worker's dedicated thread or from inside <see cref="BeforeThreadStart"/>
+    /// are rejected with <see cref="InvalidOperationException"/>. Propagated to every worker
+    /// in the pool. Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool RejectReentrantCalls { get; set; }
+
     // S3928 / MA0015 / S3236 disabled: Validate() validates the instance's
     // public properties (it has no parameters). The paramName argument surfaces
     // the offending property to callers, matching the ArgumentOutOfRangeException
@@ -197,5 +205,6 @@ public sealed class ExecutionWorkerPoolOptions
         BeforeThreadStart = BeforeThreadStart,
         OnWorkerThreadStart = OnWorkerThreadStart,
         CreateWorkerThreadScope = CreateWorkerThreadScope,
+        RejectReentrantCalls = RejectReentrantCalls,
     };
 }

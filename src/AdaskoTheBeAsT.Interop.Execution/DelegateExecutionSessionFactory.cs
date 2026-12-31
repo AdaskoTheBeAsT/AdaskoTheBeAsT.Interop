@@ -26,7 +26,7 @@ public sealed class DelegateExecutionSessionFactory<TSession> : ContextualExecut
         Func<CancellationToken, TSession> createSession,
         Action<TSession>? disposeSession = null)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(createSession);
 #else
         if (createSession is null)
@@ -60,7 +60,7 @@ public sealed class DelegateExecutionSessionFactory<TSession> : ContextualExecut
         Func<SessionLifecycleContext, CancellationToken, TSession> createSession,
         Action<TSession, SessionLifecycleContext>? disposeSession = null)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(createSession);
 #else
         if (createSession is null)
@@ -83,7 +83,7 @@ public sealed class DelegateExecutionSessionFactory<TSession> : ContextualExecut
     /// <inheritdoc />
     public override void DisposeSession(TSession session, SessionLifecycleContext context)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(session);
 #else
         if (session is null)

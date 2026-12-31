@@ -1,11 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <LangVersion>15.0</LangVersion>
-    <CodeAnalysisRuleset />
     <TargetFrameworks>net11.0;net10.0;net481;net48;net472</TargetFrameworks>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);1591</NoWarn>
     <EmitCompilerGeneratedFiles>false</EmitCompilerGeneratedFiles>
     <CompilerGeneratedFilesOutputPath>Generated</CompilerGeneratedFilesOutputPath>
@@ -18,7 +17,7 @@
     <PackageReleaseNotes>5.0.0: Add net11.0 support, remove out-of-support net8.0 and net9.0 targets, and add PeImageEditor, LoadedModuleMemory, IsolatedLibrarySet, WorkerModuleNaming, WorkerSlotAllocator, NativeByteString, PinnedLibraryCache, UnmanagedScratchBuffer, NativeExecutionGuard, module provenance helpers, and opt-in win-x86 LargeAddressAware build targets.</PackageReleaseNotes>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0')) OR $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0' OR '$(TargetFramework)' == 'net10.0'">
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
   </PropertyGroup>

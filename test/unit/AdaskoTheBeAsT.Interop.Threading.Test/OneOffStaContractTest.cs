@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -11,7 +11,7 @@ using Xunit;
 namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 #pragma warning disable VSTHRD003 // These tests observe the explicitly owned one-off task.
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class OneOffStaContractTest

@@ -1,6 +1,6 @@
 using System;
 using System.Runtime.ExceptionServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -10,7 +10,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// <summary>
 /// Represents a balanced COM (and optional OLE) single-threaded apartment initialization lease bound to the thread that entered it.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public sealed class StaApartmentScope : IDisposable

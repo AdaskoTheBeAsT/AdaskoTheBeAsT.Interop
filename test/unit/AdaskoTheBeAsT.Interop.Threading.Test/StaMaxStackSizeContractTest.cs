@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -12,7 +12,7 @@ using Xunit;
 namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 #pragma warning disable VSTHRD003, VSTHRD103, S6966 // Exercising both Run and RunAsync with custom stack sizes.
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class StaMaxStackSizeContractTest

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using Microsoft.Win32;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 
 #pragma warning disable MA0158 // Use System.Threading.Lock
 #pragma warning disable SA1121 // Use built-in type alias
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 internal static class CurrentUserRegistryLeaseManager
@@ -24,7 +24,7 @@ internal static class CurrentUserRegistryLeaseManager
 #if NET472_OR_GREATER
     private static readonly object RegistryLock = new();
 #endif
-    private static readonly Dictionary<string, SharedValueLease> ActiveValueLeases = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, SharedValueLease> ActiveValueLeases = [with(StringComparer.OrdinalIgnoreCase)];
 
     internal static bool TryAcquireFallbackRegistryLease(
         ComManifestParser.ParsedManifest manifest,

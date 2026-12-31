@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -15,7 +15,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// a COM object's interface vtable, guarding multi-worker hosts against accidental fallback to globally
 /// registered COM servers.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class ComModuleDiagnostics
@@ -24,8 +24,9 @@ public static class ComModuleDiagnostics
     private static readonly Guid IidIUnknown = new("00000000-0000-0000-C000-000000000046");
 #pragma warning restore MA0176
 
-    private static readonly HashSet<string> SharedRuntimeAndProxyModuleNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> SharedRuntimeAndProxyModuleNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "combase.dll",
         "ole32.dll",
         "oleaut32.dll",
@@ -39,7 +40,7 @@ public static class ComModuleDiagnostics
         "ntdll.dll",
         "kernelbase.dll",
         "kernel32.dll",
-    };
+    ];
 
     /// <summary>
     /// Resolves the native <c>HMODULE</c> owning the vtable function pointer at <paramref name="methodSlotIndex"/>

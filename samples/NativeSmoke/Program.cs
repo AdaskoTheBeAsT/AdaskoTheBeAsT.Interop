@@ -63,8 +63,9 @@ internal static class Program
             CheckDynamicApisAreRejected(address);
         }
 
+        VerifyGeneratedNativeApi(library);
         LifetimeChecks.Run(library);
-        Console.WriteLine("Native loading, exports, callbacks, and synchronized callback unregistration passed.");
+        Console.WriteLine("Native loading, exports, generated bindings, callbacks, and synchronized callback unregistration passed.");
         return 0;
     }
 
@@ -72,6 +73,36 @@ internal static class Program
     private static int Increment(int value)
     {
         return value + 1;
+    }
+
+    private static void VerifyGeneratedNativeApi(UnmanagedLibrary library)
+    {
+        var api = new GeneratedSmokeApi(library);
+        Check(api.Add(20, 22));
+        Check(api.AddStdCall(20, 22));
+
+        if (!api.HasOptionalTag || api.OptionalTag() != 4242)
+        {
+            throw new InvalidOperationException("Generated optional export check failed.");
+        }
+
+        if (api.HasMissingOptional)
+        {
+            throw new InvalidOperationException("Unexpected missing optional export reported as available.");
+        }
+
+        try
+        {
+            api.MissingOptional();
+            throw new InvalidOperationException("Missing optional export did not throw EntryPointNotFoundException.");
+        }
+        catch (EntryPointNotFoundException ex)
+        {
+            if (!ex.Message.Contains("fixture_missing_smoke_opt", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Missing optional export exception lacked symbol name.", ex);
+            }
+        }
     }
 
     private static void Check(int result)

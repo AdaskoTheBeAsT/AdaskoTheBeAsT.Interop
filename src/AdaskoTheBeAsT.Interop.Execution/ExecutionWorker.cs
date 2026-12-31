@@ -10,7 +10,7 @@ namespace AdaskoTheBeAsT.Interop.Execution;
 /// items and executing them sequentially against one <typeparamref name="TSession"/>.
 /// </summary>
 /// <typeparam name="TSession">The session type exposed to submitted work items.</typeparam>
-public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
+public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>, IExecutionReentrancyGuard
     where TSession : class
 {
     private const int NoRecycleReason = -1;
@@ -36,12 +36,14 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
 
     private volatile ExceptionDispatchInfo? _fatalFailure;
     private Task? _startupTask;
-    private Thread? _workerThread;
+    private volatile Thread? _workerThread;
+    private Thread? _startupCallerThread;
     private TSession? _session;
     private long _nextSessionGeneration;
     private long _activeSessionGeneration;
     private int _pendingRecycleReasonCode = NoRecycleReason;
     private int _activePreviousRecycleReasonCode = NoRecycleReason;
+    private int _effectiveShutdownMode;
     private int _disposeState;
     private int _operationsProcessed;
     private int _faultEventRaised;
@@ -75,6 +77,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         _sessionFactory = sessionFactory ?? throw new ArgumentNullException(nameof(sessionFactory));
         _options = (options ?? ExecutionWorkerOptions.Default).Snapshot();
         _options.Validate();
+        _effectiveShutdownMode = (int)_options.ShutdownMode;
         _workerIndex = workerIndex;
         _workerCount = workerCount;
         _channel = Channel.CreateUnbounded<IExecutionWorkItem<TSession>>(
@@ -108,7 +111,14 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
     /// <inheritdoc />
     public string? Name => _options.Name;
 
-    internal bool IsCurrentThread => ReferenceEquals(_workerThread, Thread.CurrentThread);
+    /// <summary>
+    /// Gets a value indicating whether the calling thread is this worker's dedicated execution thread.
+    /// </summary>
+    public bool IsCurrentThread => ReferenceEquals(_workerThread, Thread.CurrentThread);
+
+    /// <inheritdoc />
+    public bool IsReentrantThread =>
+        IsCurrentThread || ReferenceEquals(Volatile.Read(ref _startupCallerThread), Thread.CurrentThread);
 
     /// <inheritdoc />
     public ExecutionWorkerSnapshot GetSnapshot()
@@ -126,12 +136,14 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
     /// <inheritdoc />
     public void Initialize()
     {
+        ThrowIfReentrant();
         EnsureInitialized();
     }
 
     /// <inheritdoc />
     public Task InitializeAsync(CancellationToken cancellationToken = default)
     {
+        ThrowIfReentrant();
         if (cancellationToken.IsCancellationRequested)
         {
             return Task.FromCanceled(cancellationToken);
@@ -147,7 +159,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         ExecutionRequestOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(action);
 #else
         if (action is null)
@@ -173,7 +185,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         ExecutionRequestOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(action);
 #else
         if (action is null)
@@ -182,6 +194,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         }
 #endif
 
+        ThrowIfReentrant();
         if (cancellationToken.IsCancellationRequested)
         {
             return Task.FromCanceled<TResult>(cancellationToken);
@@ -219,7 +232,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         ExecutionRequestOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(action);
 #else
         if (action is null)
@@ -228,6 +241,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         }
 #endif
 
+        ThrowIfReentrant();
         if (cancellationToken.IsCancellationRequested)
         {
             return new ValueTask(Task.FromCanceled(cancellationToken));
@@ -268,7 +282,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         ExecutionRequestOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(action);
 #else
         if (action is null)
@@ -277,6 +291,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         }
 #endif
 
+        ThrowIfReentrant();
         if (cancellationToken.IsCancellationRequested)
         {
             return new ValueTask<TResult>(Task.FromCanceled<TResult>(cancellationToken));
@@ -290,15 +305,34 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         return result;
     }
 
+    /// <inheritdoc />
+    public Task ShutdownAsync(
+        ExecutionShutdownMode? shutdownMode = null,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfReentrant();
+        if (shutdownMode.HasValue)
+        {
+            ExecutionHelpers.ValidateShutdownMode(shutdownMode.Value, nameof(shutdownMode));
+        }
+
+        var exit = RequestStopAsync(shutdownMode);
+        return IsCurrentThread
+            ? Task.CompletedTask
+            : ExecutionHelpers.WaitForCompletionAsync(exit, cancellationToken);
+    }
+
     /// <summary>
     /// Asynchronously completes the queue using the configured shutdown mode, disposes
     /// the session on the worker thread, and waits for the worker thread exit.
     /// Every external caller awaits the same exit. A call from the worker only
-    /// requests shutdown, since awaiting its own exit would deadlock.
+    /// requests shutdown when <see cref="ExecutionWorkerOptions.RejectReentrantCalls"/>
+    /// is <see langword="false"/>, since awaiting its own exit would deadlock.
     /// </summary>
     /// <returns>A <see cref="ValueTask"/> that completes when the worker thread exits.</returns>
     public ValueTask DisposeAsync()
     {
+        ThrowIfReentrant();
         var exit = RequestStopAsync();
         return IsCurrentThread ? default : new ValueTask(exit);
     }
@@ -356,13 +390,17 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         return _channel.Writer.TryComplete(exception);
     }
 
-    internal Task RequestStopAsync()
+    internal Task RequestStopAsync(ExecutionShutdownMode? shutdownModeOverride = null)
     {
         var cancelStartup = false;
         lock (_syncRoot)
         {
-            if (Interlocked.Exchange(ref _disposeState, 1) == 0)
+            if (Volatile.Read(ref _disposeState) == 0)
             {
+                Volatile.Write(
+                    ref _effectiveShutdownMode,
+                    (int)(shutdownModeOverride ?? _options.ShutdownMode));
+                Volatile.Write(ref _disposeState, 1);
                 _channel.Writer.TryComplete();
                 if (_workerThread is null)
                 {
@@ -586,7 +624,7 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
                 _initialized = true;
                 try
                 {
-                    _options.BeforeThreadStart?.Invoke();
+                    InvokeBeforeThreadStart();
                     var thread = _options.MaxStackSize > 0
                         ? new Thread(Process, _options.MaxStackSize)
                         : new Thread(Process);
@@ -663,9 +701,13 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
         }
     }
 
+    private bool IsPendingShutdownCancellationRequested() =>
+        Volatile.Read(ref _disposeState) != 0 &&
+        (ExecutionShutdownMode)Volatile.Read(ref _effectiveShutdownMode) == ExecutionShutdownMode.CancelPending;
+
     private (Exception? Failure, bool Canceled) ExecuteOnSession(IExecutionWorkItem<TSession> workItem)
     {
-        if (Volatile.Read(ref _disposeState) != 0 && _options.ShutdownMode == ExecutionShutdownMode.CancelPending)
+        if (IsPendingShutdownCancellationRequested())
         {
             return (null, true);
         }
@@ -911,6 +953,33 @@ public sealed class ExecutionWorker<TSession> : IExecutionWorker<TSession>
             {
                 workItem.TrySetException(exception);
             }
+        }
+    }
+
+    private void ThrowIfReentrant()
+    {
+        if (_options.RejectReentrantCalls && IsReentrantThread)
+        {
+            throw new InvalidOperationException(
+                "Reentrant calls to the execution worker from its dedicated worker thread or startup hook are not allowed.");
+        }
+    }
+
+    private void InvokeBeforeThreadStart()
+    {
+        if (_options.BeforeThreadStart is not { } beforeThreadStart)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _startupCallerThread, Thread.CurrentThread);
+        try
+        {
+            beforeThreadStart();
+        }
+        finally
+        {
+            Volatile.Write(ref _startupCallerThread, value: null);
         }
     }
 

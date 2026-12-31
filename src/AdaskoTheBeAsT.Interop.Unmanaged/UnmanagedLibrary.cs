@@ -69,6 +69,56 @@ public sealed partial class UnmanagedLibrary(
     internal SafeLibraryHandle SafeHandle => _safeLibraryHandle;
 
     /// <summary>
+    /// Loads a native dynamic library, invokes <paramref name="binder"/> to create a bound API wrapper,
+    /// and deterministically disposes the loaded <see cref="UnmanagedLibrary"/> if binding throws.
+    /// </summary>
+    /// <typeparam name="TBinding">Bound API wrapper type that assumes ownership of the loaded <see cref="UnmanagedLibrary"/>.</typeparam>
+    /// <param name="fileName">
+    /// Module name or fully qualified path of the library to load.
+    /// </param>
+    /// <param name="binder">
+    /// Delegate invoked with the loaded <see cref="UnmanagedLibrary"/> to bind exports and construct the wrapper.
+    /// On success, ownership of the <see cref="UnmanagedLibrary"/> transfers to the returned <typeparamref name="TBinding"/>.
+    /// </param>
+    /// <param name="flags">Flags passed to <c>LoadLibraryEx</c> on Windows. Ignored on Linux and macOS.</param>
+    /// <returns>The value returned by <paramref name="binder"/>.</returns>
+    /// <exception cref="ArgumentException">
+    /// Thrown when <paramref name="fileName"/> is null, empty, whitespace-only, or contains NUL.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="binder"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="Win32Exception">Thrown when the library cannot be loaded.</exception>
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of the loaded UnmanagedLibrary transfers to the binding returned by binder on success and is disposed on failure.")]
+    public static TBinding LoadAndBind<TBinding>(
+        string fileName,
+        Func<UnmanagedLibrary, TBinding> binder,
+        LoadLibraryFlags flags = LoadLibraryFlags.LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
+                                 | LoadLibraryFlags.LOAD_LIBRARY_SEARCH_SYSTEM32)
+    {
+        ValidateTextArgument(fileName, nameof(fileName));
+        ThrowIfNull(binder, nameof(binder));
+
+#pragma warning disable IDISP001 // Ownership transfers to the bound object on success; disposed in catch on failure.
+        var library = new UnmanagedLibrary(fileName, flags);
+#pragma warning restore IDISP001
+        try
+        {
+#pragma warning disable CC0031 // Validated by ThrowIfNull above.
+            return binder(library);
+#pragma warning restore CC0031
+        }
+        catch
+        {
+            library.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Loads a native dynamic library and returns a safe handle that owns the module.
     /// </summary>
     /// <param name="fileName">
@@ -457,7 +507,7 @@ public sealed partial class UnmanagedLibrary(
     /// runtime for a signature that contains only native-compatible types.
     /// </para>
     /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode(
         "Creates an IL-emitted unmanaged call thunk. Use TryGetExport and an unmanaged function pointer instead.")]
     [RequiresUnreferencedCode(
@@ -522,7 +572,7 @@ public sealed partial class UnmanagedLibrary(
     /// delegate type to unmanaged code on older runtimes that cannot use the options above.
     /// </para>
     /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode(
         "Constructed generic callbacks require a runtime proxy. Use PinConcreteDelegate or UnmanagedCallersOnly instead.")]
     [RequiresUnreferencedCode(
@@ -558,7 +608,7 @@ public sealed partial class UnmanagedLibrary(
     /// native API's error convention; do not let them escape across the native boundary.
     /// The native module owner must separately remain undisposed while its code may execute.
     /// </remarks>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [RequiresDynamicCode(
         "Constructed generic callbacks require a runtime proxy. Use PinConcreteDelegate or UnmanagedCallersOnly instead.")]
     [RequiresUnreferencedCode(
@@ -867,7 +917,7 @@ public sealed partial class UnmanagedLibrary(
             throw new ArgumentException("Value cannot be null or whitespace.", paramName);
         }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         if (value.Contains('\0', StringComparison.Ordinal))
 #else
         if (value.IndexOf('\0') >= 0)
@@ -886,7 +936,7 @@ public sealed partial class UnmanagedLibrary(
         string paramName)
         where T : class
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning disable S3236
         ArgumentNullException.ThrowIfNull(value, paramName);
 #pragma warning restore S3236

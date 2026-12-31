@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 using System.Runtime.Serialization;
 #endif
 
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.Execution;
 /// Derives from <see cref="InvalidOperationException"/> to preserve source and
 /// binary compatibility with callers catching the base exception type.
 /// </summary>
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 [Serializable]
 #endif
 public sealed class ExecutionAdmissionRejectedException : InvalidOperationException
@@ -62,7 +62,7 @@ public sealed class ExecutionAdmissionRejectedException : InvalidOperationExcept
     public ExecutionAdmissionRejectedException(string? workerName, int queueCapacity, string? message = null)
         : base(message ?? DefaultMessage)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfNegative(queueCapacity);
 #else
         if (queueCapacity < 0)
@@ -75,7 +75,7 @@ public sealed class ExecutionAdmissionRejectedException : InvalidOperationExcept
         QueueCapacity = queueCapacity;
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     private ExecutionAdmissionRejectedException(SerializationInfo info, StreamingContext context)
         : base(info, context)
     {
@@ -100,7 +100,7 @@ public sealed class ExecutionAdmissionRejectedException : InvalidOperationExcept
     /// </summary>
     public int QueueCapacity { get; }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     /// <inheritdoc />
     public override void GetObjectData(SerializationInfo info, StreamingContext context)
     {

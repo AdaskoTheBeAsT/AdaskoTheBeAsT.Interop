@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -14,7 +14,7 @@ namespace AdaskoTheBeAsT.Interop.COM;
 #pragma warning disable SA1121 // Use built-in type alias
 // An operation-scoped native boundary permits deterministic failure tests without global hooks
 // and provides the manifest-driven in-process class-factory fallback on Windows Nano Server.
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 internal class ActivationContextApi
@@ -30,7 +30,7 @@ internal class ActivationContextApi
 #if NET472_OR_GREATER
     private static readonly object ModuleLock = new();
 #endif
-    private static readonly Dictionary<string, LoadedModuleEntry> LoadedModules = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, LoadedModuleEntry> LoadedModules = [with(StringComparer.OrdinalIgnoreCase)];
 
     [ThreadStatic]
     private static PendingLeaseContext? _pendingLeaseContext;
@@ -679,7 +679,7 @@ internal class ActivationContextApi
         List<ModuleLease> moduleLeases,
         out Dictionary<string, IntPtr> moduleMap)
     {
-        moduleMap = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
+        moduleMap = [with(StringComparer.OrdinalIgnoreCase)];
         for (var i = 0; i < manifest.Classes.Count; i++)
         {
             var dllPath = manifest.Classes[i].DllPath;

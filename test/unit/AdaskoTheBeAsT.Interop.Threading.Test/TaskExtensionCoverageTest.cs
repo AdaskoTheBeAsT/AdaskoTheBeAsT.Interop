@@ -100,7 +100,7 @@ public class TaskExtensionCoverageTest
         // CI runners with unpredictable scheduling jitter.
         using var cts = new CancellationTokenSource();
         var never = new TaskCompletionSource<int>();
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         await cts.CancelAsync();
 #else
         cts.Cancel();

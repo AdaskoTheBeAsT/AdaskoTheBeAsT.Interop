@@ -34,7 +34,7 @@ internal static class NanoServerWindowManager
     private static readonly object ClassLock = new();
 #endif
     private static readonly Dictionary<ushort, WindowClassEntry> ClassesByAtom = [];
-    private static readonly Dictionary<string, ushort> AtomsByClassName = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, ushort> AtomsByClassName = [with(StringComparer.OrdinalIgnoreCase)];
     private static readonly ConcurrentDictionary<IntPtr, WindowEntry> Windows = new();
     private static readonly ConcurrentDictionary<uint, ThreadMessageQueue> ThreadQueues = new();
     private static readonly ConcurrentDictionary<IntPtr, uint> Timers = new();

@@ -16,8 +16,12 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(SmokePackageVersion)' == ''">
     <ProjectReference Include="../../src/AdaskoTheBeAsT.Interop.Unmanaged/AdaskoTheBeAsT.Interop.Unmanaged.csproj" />
+    <ProjectReference Include="../../src/AdaskoTheBeAsT.Interop.Unmanaged.Generators/AdaskoTheBeAsT.Interop.Unmanaged.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(SmokePackageVersion)' != ''">
     <PackageReference Include="AdaskoTheBeAsT.Interop.Unmanaged" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="AdaskoTheBeAsT.Interop.Unmanaged.Generators" Version="$(SmokePackageVersion)" PrivateAssets="all" />
   </ItemGroup>
 </Project>

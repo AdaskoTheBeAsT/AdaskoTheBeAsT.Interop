@@ -48,6 +48,7 @@ An ADR captures a single architecturally significant decision, the context in wh
 | [0038](0038-rcw-free-inproc-server-probing-and-worker-manifest-rewriting.md) | RCW-Free In-Proc Server Provenance Probing and Validated Worker SxS Manifest Rewriting | Accepted | v5.0.0 |
 | [0039](0039-scoped-com-instances.md) | Shared COM Instance Lifetimes | Accepted | v5.1.0 |
 | [0040](0040-nano-server-data-access-compatibility.md) | Opt-In Nano Server Data Access Setup | Accepted | v5.1.0 |
+| [0041](0041-nano-host-detection-safe-release-sta-runtime-lease-and-com-quirks.md) | Nano Server Host Detection, Safe COM Release, STA Runtime Lease, and COM Module Memory Quirks | Accepted | v6.0.0 |
 
 ## Conventions
 

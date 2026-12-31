@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Runtime.CompilerServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -14,7 +14,7 @@ namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 // Work deliberately remains pending across awaits; finally always releases the worker.
 #pragma warning disable VSTHRD003, AsyncFixer04
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class StaQueueContractTest

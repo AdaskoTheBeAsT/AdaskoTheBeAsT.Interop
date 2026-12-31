@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -14,7 +14,7 @@ using Xunit;
 namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 #pragma warning disable AsyncFixer04, CA2000, IDISP001, IDISP003, IDISP004, VSTHRD003
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class StaPostWorkPumpAndLibraryCleanupContractTest

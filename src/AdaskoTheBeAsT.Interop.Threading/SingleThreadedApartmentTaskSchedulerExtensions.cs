@@ -1,5 +1,5 @@
 using System;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// Provides ergonomic <see cref="Action"/> extension overloads for <see cref="ISingleThreadedApartmentTaskScheduler"/>
 /// without adding required members to external interface implementations.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class SingleThreadedApartmentTaskSchedulerExtensions
@@ -71,7 +71,7 @@ public static class SingleThreadedApartmentTaskSchedulerExtensions
 
     private static void ValidateArguments(ISingleThreadedApartmentTaskScheduler scheduler, Action action)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(scheduler);
         ArgumentNullException.ThrowIfNull(action);
 #else

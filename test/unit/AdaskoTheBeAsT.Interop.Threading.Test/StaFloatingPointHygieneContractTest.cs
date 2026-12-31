@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -13,7 +13,7 @@ using Xunit;
 namespace AdaskoTheBeAsT.Interop.Threading.Test;
 
 #pragma warning disable CA2216, VSTHRD003
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public class StaFloatingPointHygieneContractTest
@@ -107,7 +107,7 @@ public class StaFloatingPointHygieneContractTest
             },
             CancellationToken.None);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         // CoreCLR win-x86 translates unmasked hardware FP traps into Environment.FailFast (RhThrowHwEx);
         // scripts/Test-FpuProcess.ps1 exercises that process-terminating fault in an isolated child process,
         // while in-process xUnit verifies the unmasked control words persist into the next work item.

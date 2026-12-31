@@ -33,7 +33,7 @@ internal sealed class NativeFixture : IDisposable
 
     public string GetPath(string name)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         var extension = OperatingSystem.IsMacOS() ? ".dylib" : ".so";
 #else
         var extension = RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? ".dylib" : ".so";

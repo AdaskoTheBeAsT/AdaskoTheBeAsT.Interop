@@ -14,7 +14,7 @@ public sealed class RoundRobinWorkerScheduler<TSession> : IWorkerScheduler<TSess
     /// <inheritdoc />
     public IExecutionWorker<TSession> SelectWorker(IReadOnlyList<IExecutionWorker<TSession>> workers)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(workers);
 #else
         if (workers is null)

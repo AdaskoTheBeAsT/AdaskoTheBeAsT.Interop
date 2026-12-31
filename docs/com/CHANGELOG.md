@@ -34,7 +34,7 @@ Adds thread-affine COM instance leases and opt-in x86 Nano Server legacy data ac
 - Opt-in W^X Nano Server compatibility providers for older container images: `NanoServerOptions.EnableLegacyOle2Shim` (`ADASKO_NANOSERVER_ENABLE_LEGACY_OLE2_SHIM`) patching `OleRun`, `OleSaveToStream`, `OleLoadFromStream`, `CoInitialize`, `OleInitialize`, and `OleUninitialize` IAT slots, and `NanoServerOptions.EnableDispenserManagerFallback` (`ADASKO_NANOSERVER_ENABLE_DISPENSER_FALLBACK`) registering a static-lifetime pure native x86/x64 `CLSID_DispenserManager` provider (`PAGE_READWRITE` -> `PAGE_EXECUTE_READ`), automatically deferring when OS `nanoserver_sta_shim.dll` advertises capabilities via `NanoServerStaShim_GetCapabilities`.
 - Idempotent startup preparation (`NanoServerOptions.PrepareProcess()`) and lock-free `Volatile.Read` fast paths for multi-STA worker hosts.
 - `ComInteropEventSource` events `ScopeLeaked` (ID 3) and `ScopeReleaseFailed` (ID 4).
-- [ADR-0025](docs/adr/0025-update-target-frameworks-to-net11-net10-and-netframework.md), [ADR-0026](docs/adr/0026-activation-scopes-and-derived-icomactivationexecutor.md), [ADR-0027](docs/adr/0027-reference-counted-module-leases-and-apartment-aware-fallback.md), [ADR-0028](docs/adr/0028-manifest-normalization-proxy-stub-handling-and-hkcu-leases.md), [ADR-0029](docs/adr/0029-vtable-module-isolation-diagnostics.md), [ADR-0030](docs/adr/0030-safearray-marshal-for-vb6-and-delphi-interop.md), [ADR-0031](docs/adr/0031-wx-enforcement-legacy-ole2-dispenser-manager-and-startup-prep.md), [ADR-0032](docs/adr/0032-force-inproc-fallback-and-apartment-class-factory-refcounting.md), [ADR-0033](docs/adr/0033-direct-hmodule-class-factory-instantiation.md), [ADR-0034](docs/adr/0034-thread-ierrorinfo-diagnostics-and-vb6-hresult-unpacking.md), [ADR-0035](docs/adr/0035-bidirectional-progid-leases-and-hkcu-short-circuiting.md), [ADR-0036](docs/adr/0036-coreclr-sta-prewarming-and-per-module-couninitialize-guard.md), [ADR-0037](docs/adr/0037-thread-affine-automation-locale-scope.md), and [ADR-0038](docs/adr/0038-rcw-free-inproc-server-probing-and-worker-manifest-rewriting.md), plus expanded x86/x64 native C++ and managed unit tests covering all new activation, marshaling, diagnostic, manifest-rewriting, and W^X Nano Server subsystems.
+- [ADR-0025](adr/0025-update-target-frameworks-to-net11-net10-and-netframework.md), [ADR-0026](adr/0026-activation-scopes-and-derived-icomactivationexecutor.md), [ADR-0027](adr/0027-reference-counted-module-leases-and-apartment-aware-fallback.md), [ADR-0028](adr/0028-manifest-normalization-proxy-stub-handling-and-hkcu-leases.md), [ADR-0029](adr/0029-vtable-module-isolation-diagnostics.md), [ADR-0030](adr/0030-safearray-marshal-for-vb6-and-delphi-interop.md), [ADR-0031](adr/0031-wx-enforcement-legacy-ole2-dispenser-manager-and-startup-prep.md), [ADR-0032](adr/0032-force-inproc-fallback-and-apartment-class-factory-refcounting.md), [ADR-0033](adr/0033-direct-hmodule-class-factory-instantiation.md), [ADR-0034](adr/0034-thread-ierrorinfo-diagnostics-and-vb6-hresult-unpacking.md), [ADR-0035](adr/0035-bidirectional-progid-leases-and-hkcr-short-circuiting.md), [ADR-0036](adr/0036-coreclr-sta-prewarming-and-per-module-couninitialize-guard.md), [ADR-0037](adr/0037-thread-affine-automation-locale-scope.md), and [ADR-0038](adr/0038-rcw-free-inproc-server-probing-and-worker-manifest-rewriting.md), plus expanded x86/x64 native C++ and managed unit tests covering all new activation, marshaling, diagnostic, manifest-rewriting, and W^X Nano Server subsystems.
 
 ### Security
 
@@ -47,7 +47,7 @@ Adds thread-affine COM instance leases and opt-in x86 Nano Server legacy data ac
 - Automatic in-process Single-Threaded Apartment (`STA` / `COINIT_APARTMENTTHREADED`) and user-mode Win32 window & message-queue shim (`NanoServerStaShim` + `NanoServerWindowManager`) on **Windows Nano Server 2025 (`ltsc2025`)** x86 and x64 when `win32u.dll` is absent, enabling `ApartmentState.STA`, `[STAThread]`, and `pumpPendingMessages: true` without `E_NOTIMPL` (`0x80004001`).
 - Public `NanoServerOptions` configuration API (`EnableSxsFallback`, `EnableStaShim`, `ForceInProcessStaShim`, `IsInProcessStaShimActive`, `RefreshStaState()`, `ResetToEnvironmentDefaults()`) and environment-variable toggles (`ADASKO_NANOSERVER_DISABLE_SXS_FALLBACK`, `ADASKO_NANOSERVER_DISABLE_STA_SHIM`, `NANOSERVER_DISABLE_STA_SHIM`) for runtime diagnostics and testing.
 - Seamless coordination with the OS-level native `nanoserver_sta_shim.dll` in `adaskothebeast/nanoserver` container images (`NanoServerStaShim_Refresh` / `NanoServerStaShim_RestoreOriginal`) and automatic `%SystemRoot%\System32\forwarders` (`SysWOW64\forwarders` on x86) `PATH` initialization via `[ModuleInitializer]`.
-- [ADR-0024](docs/adr/0024-nanoserver-sta-shim-and-options.md) and expanded container and host unit test coverage across all STA shim toggle modes.
+- [ADR-0024](adr/0024-nanoserver-sta-shim-and-options.md) and expanded container and host unit test coverage across all STA shim toggle modes.
 
 ## [4.1.0]
 
@@ -56,7 +56,7 @@ Adds thread-affine COM instance leases and opt-in x86 Nano Server legacy data ac
 - Automatic in-process COM class-factory fallback (`DllGetClassObject` + `combase!CoRegisterClassObject` / `CoRevokeClassObject`) when Windows Side-by-Side (SxS) activation contexts (`CreateActCtxW`) are unavailable on the host OS (`ERROR_INVALID_FUNCTION`, `ERROR_NOT_SUPPORTED`, or `ERROR_CALL_NOT_IMPLEMENTED`), enabling registration-free COM in **Windows Nano Server 2025 (`ltsc2025`)** x86 and x64 containers.
 - Recursive manifest parsing for `<file>` and `<dependentAssembly>` elements in fallback mode with cycle protection and process-lifetime native module (`HMODULE`) caching.
 - Graceful handling of missing `user32.dll` / `PeekMessageW` entry points during message pumping on headless OneCore / Nano Server images.
-- [ADR-0023](docs/adr/0023-nanoserver-inproc-class-factory-fallback.md) and unit test suite (`NanoServerFallbackTest`) covering Nano Server fallback execution, LIFO handle semantics, dependent manifests, and native failure modes.
+- [ADR-0023](adr/0023-nanoserver-inproc-class-factory-fallback.md) and unit test suite (`NanoServerFallbackTest`) covering Nano Server fallback execution, LIFO handle semantics, dependent manifests, and native failure modes.
 
 ## [4.0.1]
 
@@ -70,7 +70,7 @@ Adds thread-affine COM instance leases and opt-in x86 Nano Server legacy data ac
 - Update the SDK selected by `global.json` to `10.0.402`.
 - Update analyzer and test dependencies (`StyleCop.Analyzers 1.3.151-beta`, `SonarAnalyzer.CSharp 10.35.0.4138`, `Meziantou.Analyzer 3.0.316`, `AdaskoTheBeAsT.CodeCracker.CSharp 1.1.0.270`, `Microsoft.CodeAnalysis.NetAnalyzers 10.0.402`, `Microsoft.VisualStudio.Threading.Analyzers 18.12.1`, `Roslynator.* 5.0.1`, `Microsoft.NET.Test.Sdk 18.11.0`, `Microsoft.Testing.Extensions.GitHubActionsReport 2.5.1`, `Moq 4.21.0`, `xunit.v3 4.0.2`, `xunit.analyzers 2.2.0`, `xunit.runner.visualstudio 4.0.1`) and satisfy all newly enabled analyzer diagnostics (`SA1121`, `CC0105`, `CC0001`, `CA1060`, `S2094`).
 - Consolidate shared test helpers (`TestPaths`, `CapturingEventListener`) and expand unit tests for `ActCtxWrongSizeException` binary serialization on .NET Framework and `Executor.ValidateReleaseOrder` edge cases.
-- Add [ADR-0021](docs/adr/0021-consolidate-supported-target-frameworks.md) and [ADR-0022](docs/adr/0022-explicit-intptr-and-analyzer-hygiene.md).
+- Add [ADR-0021](adr/0021-consolidate-supported-target-frameworks.md) and [ADR-0022](adr/0022-explicit-intptr-and-analyzer-hygiene.md).
 
 ## [4.0.0]
 
@@ -106,7 +106,7 @@ Adds thread-affine COM instance leases and opt-in x86 Nano Server legacy data ac
 - Update analyzer and test dependencies, including xUnit v3 across the remaining test targets.
 - Document caller-owned COM initialization, STA setup, message processing, and exclusive RCW ownership.
 - Reorganize the README and add standalone changelog, migration, advanced usage, and native build guides.
-- Add [ADR-0019](docs/adr/0019-safe-activation-context-cleanup.md) and [ADR-0020](docs/adr/0020-host-owned-message-pumping.md).
+- Add [ADR-0019](adr/0019-safe-activation-context-cleanup.md) and [ADR-0020](adr/0020-host-owned-message-pumping.md).
 
 ## [3.0.0] - 2026-04-19
 
@@ -144,7 +144,7 @@ Older README and ADR entries use version labels that do not line up consistently
 - **2025-08-10 to 2025-11-23:** multi-context activation through `ComPathDescriptor`, modern .NET targets, source-generated P/Invoke on modern .NET, and expanded package documentation. The repository's [`v1.0.0` tag](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/tree/v1.0.0) points to the 2025-11-23 commit, not the initial implementation. There is no `v2.0.0` tag.
 - **2023-12-09:** initial implementation with static `Executor`, `Result`, a `netstandard2.0` target, and internal Win32 activation-context wrappers.
 
-The [architecture decision index](docs/adr/README.md) provides additional historical context.
+The [architecture decision index](adr/README.md) provides additional historical context.
 
 [5.0.0]: https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/compare/v4.2.0...v5.0.0
 [4.2.0]: https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/compare/v4.1.0...v4.2.0

@@ -4,12 +4,12 @@
 
 [![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Threading.svg?logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/)
 [![NuGet downloads](https://img.shields.io/nuget/dt/AdaskoTheBeAsT.Interop.Threading.svg?logo=nuget&label=downloads)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/)
-[![CI](https://img.shields.io/github/actions/workflow/status/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/ci.yml?branch=main&logo=github&label=CI)](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/actions)
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Threading&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Threading)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Threading&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.Threading&metric=coverage)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop/ci.yml?branch=main&logo=github&label=CI)](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop/actions)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 
-> ✨ **Current release: 5.0.0.** Upgrading from an earlier version? Start with the [migration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/MIGRATION.md).
+> ✨ **Current release: 6.0.0** (consolidated into [`AdaskoTheBeAsT.Interop`](../../README.md)). Upgrading from an earlier version? Start with the [migration guide](MIGRATION.md).
 
 ## 👋 Hello, threading friend
 
@@ -247,7 +247,7 @@ This example requires the `Microsoft.Extensions.DependencyInjection` package or 
 
 The original interface is unchanged in 4.0. Inject `ICooperativeStaTaskScheduler` instead if you need cooperative scheduling, `ShutdownAsync`, or `Completion`. The concrete scheduler also exposes `PendingWorkItemCount` and `QuitExitCode`.
 
-Diagnostics report scheduler/work IDs, state, pending counts, and durations without arguments, results, or exception messages. Events are asynchronous and can arrive out of order; correlate IDs rather than delivery order. See [the lifetime contracts](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0002-sta-lifetime-and-cancellation-contracts.md).
+Diagnostics report scheduler/work IDs, state, pending counts, and durations without arguments, results, or exception messages. Events are asynchronous and can arrive out of order; correlate IDs rather than delivery order. See [the lifetime contracts](adr/0002-sta-lifetime-and-cancellation-contracts.md).
 
 ## 🧭 Thread affinity, STA apartment scopes, and locale hygiene
 
@@ -332,7 +332,7 @@ var computed = await TaskExtension.TimeoutAfterAsync(
 
 > 💡 For external `Task` / `ValueTask` instances, a timeout means “I stopped waiting,” not “the work stopped.” Those overloads never cancel the source task; use the `Func<CancellationToken, Task>` / `Func<CancellationToken, ValueTask>` overloads when the operation accepts a cooperative deadline token.
 
-Finite timeout values range from zero through `int.MaxValue - 1` milliseconds. Use `Timeout.InfiniteTimeSpan` for no deadline. See [the migration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/MIGRATION.md) for validation and cancellation precedence.
+Finite timeout values range from zero through `int.MaxValue - 1` milliseconds. Use `Timeout.InfiniteTimeSpan` for no deadline. See [the migration guide](MIGRATION.md) for validation and cancellation precedence.
 
 ## 🤝 COM integration
 
@@ -342,35 +342,35 @@ Better together: `AdaskoTheBeAsT.Interop.COM` handles registration-free activati
 - Use a reusable scheduler when a COM object must stay alive across requests. Create it on that scheduler, route every call through the same instance, and release it there before shutdown.
 - Use separate schedulers for independent components that must run concurrently.
 
-See the [COM integration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/using-with-adaskothebeast-interop-com.md) and [compiled hosted-service sample](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/samples/StaService/README.md). The sample uses a fake thread-affine component and covers cancellation, partial startup failure, and reverse-order cleanup. It does not validate third-party COM behavior.
+See the [COM integration guide](using-with-adaskothebeast-interop-com.md) and [compiled hosted-service sample](../../samples/StaService/README.md). The sample uses a fake thread-affine component and covers cancellation, partial startup failure, and reverse-order cleanup. It does not validate third-party COM behavior.
 
 ## 🧭 Migration guide
 
 Upgrading? Start here before changing call sites.
 
-See [MIGRATION.md](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/MIGRATION.md) for **4.x to 5.0**, **3.1 to 4.0**, **3.0 to 3.1**, and **2.x to instance-based scheduling**.
+See [MIGRATION.md](MIGRATION.md) for **4.x to 5.0**, **3.1 to 4.0**, **3.0 to 3.1**, and **2.x to instance-based scheduling**.
 
 ## 📋 Changelog
 
-What's new, what changed, and what might need your attention: [CHANGELOG.md](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/CHANGELOG.md) tracks release history and notable changes.
+What's new, what changed, and what might need your attention: [CHANGELOG.md](CHANGELOG.md) (and the consolidated [repository changelog](../../CHANGELOG.md)) tracks release history and notable changes.
 
 ## 🧪 Development and validation
 
-Use PowerShell 7 and the .NET SDK selected by `global.json`. Read [validation notes and limitations](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/validation.md) before running `./scripts/Invoke-Validation.ps1`.
+Use PowerShell 7 and the .NET SDK selected by `global.json`. Read [validation notes and limitations](validation.md) before running `./scripts/threading/Invoke-Validation.ps1`.
 
 Additional references:
 
-- [ADR 0001: Timeout cancellation and scheduler dispatch](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0001-hardening-timeouts-and-sta-scheduler.md)
-- [ADR 0002: STA lifetime and cancellation contracts](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0002-sta-lifetime-and-cancellation-contracts.md)
-- [ADR 0003: Analyzer baseline, native pointer types, and lockfile removal](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0003-analyzer-baseline-and-lockfile-removal.md)
-- [ADR 0004: .NET 11 target baseline, removed frameworks, and major version 5.0.0](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0004-net11-target-baseline-and-major-version-5.md)
-- [ADR 0005: Native COM STA apartment verification, pre-start hook, and owned thread scopes](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0005-native-sta-verification-and-thread-scope-lifecycle.md)
-- [ADR 0006: Opt-in bounded post-work-item message pumping and shutdown COM library cleanup](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0006-post-work-message-pumping-and-com-library-cleanup.md)
-- [ADR 0007: Opt-in Windows x86 floating-point exception-mask hygiene](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0007-windows-x86-floating-point-hygiene.md)
-- [ADR 0008: Synchronous STA execution, apartment verification parity, and standalone apartment scopes](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0008-synchronous-sta-execution-and-apartment-scopes.md)
-- [ADR 0009: Managed STA thread culture and Win32 thread locale (`SetThreadLocale`) hygiene](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0009-sta-thread-culture-and-windows-locale-hygiene.md)
-- [ADR 0010: `ValueTask` single-consumption timeouts, cooperative linked deadlines, and STA thread stack sizing](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/docs/adr/0010-valuetask-and-cooperative-deadline-timeouts.md)
-- [Benchmarks](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/benchmarks/README.md)
+- [ADR 0001: Timeout cancellation and scheduler dispatch](adr/0001-hardening-timeouts-and-sta-scheduler.md)
+- [ADR 0002: STA lifetime and cancellation contracts](adr/0002-sta-lifetime-and-cancellation-contracts.md)
+- [ADR 0003: Analyzer baseline, native pointer types, and lockfile removal](adr/0003-analyzer-baseline-and-lockfile-removal.md)
+- [ADR 0004: .NET 11 target baseline, removed frameworks, and major version 5.0.0](adr/0004-net11-target-baseline-and-major-version-5.md)
+- [ADR 0005: Native COM STA apartment verification, pre-start hook, and owned thread scopes](adr/0005-native-sta-verification-and-thread-scope-lifecycle.md)
+- [ADR 0006: Opt-in bounded post-work-item message pumping and shutdown COM library cleanup](adr/0006-post-work-message-pumping-and-com-library-cleanup.md)
+- [ADR 0007: Opt-in Windows x86 floating-point exception-mask hygiene](adr/0007-windows-x86-floating-point-hygiene.md)
+- [ADR 0008: Synchronous STA execution, apartment verification parity, and standalone apartment scopes](adr/0008-synchronous-sta-execution-and-apartment-scopes.md)
+- [ADR 0009: Managed STA thread culture and Win32 thread locale (`SetThreadLocale`) hygiene](adr/0009-sta-thread-culture-and-windows-locale-hygiene.md)
+- [ADR 0010: `ValueTask` single-consumption timeouts, cooperative linked deadlines, and STA thread stack sizing](adr/0010-valuetask-and-cooperative-deadline-timeouts.md)
+- [Benchmarks](../../benchmarks/Threading.Benchmarks/README.md)
 
 ### 💬 Found an edge case?
 
@@ -378,4 +378,4 @@ Threading has plenty of them. Bug reports, focused fixes, and clearer examples a
 
 ## 📝 License
 
-[MIT](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.Threading/blob/main/LICENSE). Happy threading! 🧵
+[MIT](../../LICENSE). Happy threading! 🧵

@@ -1,5 +1,5 @@
 using System;
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
 using System.Runtime.Serialization;
 #endif
 
@@ -9,11 +9,11 @@ namespace AdaskoTheBeAsT.Interop.COM;
 /// The exception that is thrown when the native activation-context structure size does not match the current process architecture.
 /// </summary>
 [Serializable]
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning disable S3925 // "ISerializable" should be implemented correctly
 #endif
 public class ActCtxWrongSizeException
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 #pragma warning restore S3925 // "ISerializable" should be implemented correctly
 #endif
     : Exception
@@ -44,7 +44,7 @@ public class ActCtxWrongSizeException
     {
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     /// <summary>
     /// Initializes a new instance of the <see cref="ActCtxWrongSizeException"/> class with serialized data.
     /// </summary>

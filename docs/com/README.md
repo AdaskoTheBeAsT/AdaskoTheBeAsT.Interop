@@ -7,16 +7,16 @@ need either a fresh instance or a retained instance. Dispose each `Acquire()` le
 before disposing its owner. For x86 Nano Server applications explicitly using
 private legacy data access components, `NanoServerDataAccessCompatibility` can seed
 the compatibility metadata. Normal COM activation does not call it.
-See [ADR 0039](docs/adr/0039-scoped-com-instances.md) and
-[ADR 0040](docs/adr/0040-nano-server-data-access-compatibility.md).
+See [ADR 0039](adr/0039-scoped-com-instances.md) and
+[ADR 0040](adr/0040-nano-server-data-access-compatibility.md).
 
 [![NuGet](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.COM.svg?logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/AdaskoTheBeAsT.Interop.COM.svg?logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 ![AnyCPU](https://img.shields.io/badge/managed%20library-AnyCPU-512BD4?logo=dotnet)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.COM&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.COM)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.COM&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop.COM&metric=coverage)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)
 
 ## 👋 Hello, COM-wrangler
 
@@ -26,7 +26,7 @@ You just want to call a method from .NET, not turn deployment into a registry tr
 
 **Bring your DLL and a matching manifest.** `AdaskoTheBeAsT.Interop.COM` handles Windows activation contexts so you can use compatible COM components without registering them globally. Your application gets an explicit lifetime API; your deployment instructions lose a `regsvr32` step.
 
-> 🎉 **Version 5.0.0:** `.NET 11` (`net11.0`) support, persistent multi-coclass activation scopes (`IComActivationScope` + `ComActivationOptions` including `ForceInProcessFallback`), direct `HMODULE` instantiation (`ComClassFactory` + `scope.CreateInstance`), reference-counted isolated worker module unloading (`DllCanUnloadNow` + `FreeLibrary`), manifest normalization & `ComManifestRewriter` staging with bidirectional ProgID/TypeLib/ProxyStub support, `ComModuleDiagnostics` (including RCW-free `CLSID` probing), `ComErrorDiagnostics` (`IErrorInfo` + VB6 `HRESULT` unpacking), `ComAutomationLocaleScope`, `ComModuleQuirks`, `SafeArrayMarshal` utilities, strict W^X Nano Server STA/OLE2/`CLSID_DispenserManager` shims, and `NanoServerOptions.PrepareProcess()`. Upgrading? Check the [changelog](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/CHANGELOG.md) and [migration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/MIGRATION.md). Still on 3.0? The [v3.0.0 README](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/v3.0.0/README.md) has you covered.
+> 🎉 **Version 5.0.0–6.0.0:** Consolidated into [`AdaskoTheBeAsT.Interop`](../../README.md) starting at `6.0.0`. Includes `.NET 11` (`net11.0`) support, persistent multi-coclass activation scopes (`IComActivationScope` + `ComActivationOptions` including `ForceInProcessFallback`), direct `HMODULE` instantiation (`ComClassFactory` + `scope.CreateInstance`), reference-counted isolated worker module unloading (`DllCanUnloadNow` + `FreeLibrary`), manifest normalization & `ComManifestRewriter` staging with bidirectional ProgID/TypeLib/ProxyStub support, `ComModuleDiagnostics` (including RCW-free `CLSID` probing), `ComErrorDiagnostics` (`IErrorInfo` + VB6 `HRESULT` unpacking), `ComAutomationLocaleScope`, `ComModuleQuirks`, `SafeArrayMarshal` utilities, strict W^X Nano Server STA/OLE2/`CLSID_DispenserManager` shims, and `NanoServerOptions.PrepareProcess()`. Upgrading? Check the [changelog](CHANGELOG.md) and [migration guide](MIGRATION.md). Still on 3.0? See the archived [v3.0.0 README](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/v3.0.0/README.md).
 
 ## ✨ Why you'll love this
 
@@ -43,7 +43,7 @@ You just want to call a method from .NET, not turn deployment into a registry tr
 
 ## 🗺️ Find your way
 
-**Here to make your first COM call?** Head to [Install](#install), then [Quick start](#quick-start). Upgrading an existing app? Start with the [migration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/MIGRATION.md).
+**Here to make your first COM call?** Head to [Install](#install), then [Quick start](#quick-start). Upgrading an existing app? Start with the [migration guide](MIGRATION.md).
 
 - 🧰 [Requirements](#requirements)
 - 📦 [Install](#install)
@@ -311,7 +311,7 @@ COM still has opinions about threads. This library makes those rules explicit ra
 
 Repeated release of an already released handle succeeds without doing additional work. Its finalizer only emits diagnostics; it cannot safely clean up thread-affine native state.
 
-See the [migration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/MIGRATION.md) for release-order and retry examples.
+See the [migration guide](MIGRATION.md) for release-order and retry examples.
 
 <a id="message-processing"></a>
 
@@ -371,19 +371,19 @@ This minimal x64 example uses the repository sample's CLSID:
 </assembly>
 ```
 
-Use `x86` for a 32-bit DLL and process. Components using type libraries or proxy/stub marshaling may need additional entries. The repository includes complete [x86](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/manifest/NativeCOM/NativeCOM.manifest) and [x64](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/manifest/NativeCOM/NativeCOM.x64.manifest) sample manifests.
+Use `x86` for a 32-bit DLL and process. Components using type libraries or proxy/stub marshaling may need additional entries. The repository includes complete [x86](../../native/NativeCOM/manifest/NativeCOM/NativeCOM.manifest) and [x64](../../native/NativeCOM/manifest/NativeCOM/NativeCOM.x64.manifest) sample manifests.
 
 Use absolute paths in application code, usually based on `AppContext.BaseDirectory`. The COM DLL's directory is used as the activation context's assembly directory. Deploy the native DLL, manifest, interop assembly, and required native dependencies together as appropriate for your component. Registration-free activation does not remove native runtime dependencies or guarantee that every vendor component supports this deployment model.
 
 For inspecting native COM metadata, use the vendor's IDL/type library or Windows SDK tools such as OleView. `Assembly.LoadFile` reads managed assemblies, not arbitrary native COM DLLs.
 
-See [native builds and architecture](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/native-builds.md) for interop generation and x86/x64 deployment.
+See [native builds and architecture](native-builds.md) for interop generation and x86/x64 deployment.
 
 <a id="windows-nano-server-2025"></a>
 
 ## 🐳 Windows Nano Server 2025 and headless containers
 
-Running registration-free COM inside a minimal **Windows Nano Server 2025 (`ltsc2025`)** container hits three OS-level walls that do not exist on Windows Desktop or Windows Server Core. Starting in **version 4.1.0**, `AdaskoTheBeAsT.Interop.COM` detects this environment automatically and switches to an in-process COM class-factory fallback ([ADR-0023](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/adr/0023-nanoserver-inproc-class-factory-fallback.md)).
+Running registration-free COM inside a minimal **Windows Nano Server 2025 (`ltsc2025`)** container hits three OS-level walls that do not exist on Windows Desktop or Windows Server Core. Starting in **version 4.1.0**, `AdaskoTheBeAsT.Interop.COM` detects this environment automatically and switches to an in-process COM class-factory fallback ([ADR-0023](adr/0023-nanoserver-inproc-class-factory-fallback.md)). For the full cross-family guide showing how `COM`, `Threading`, `Execution`, and `Unmanaged` cooperate in Nano Server containers (including `NanoServerOptions.IsNanoServerHost`, `ComStaRuntimeLease`, `ComRuntime`, `StaWorkerHooks`, and `IsolatedLibrarySet`), see [`docs/nanoserver.md`](../nanoserver.md).
 
 ### 1. Why SxS activation contexts (`CreateActCtxW`) fail on Nano Server (`ERROR_INVALID_FUNCTION = 1`)
 
@@ -425,7 +425,7 @@ Nano Server is a headless OneCore image that omits the Win32k GUI subsystem (`wi
 | `ADASKO_NANOSERVER_DISABLE_STA_SHIM=1` | `NanoServerOptions.EnableStaShim` | `true` | Controls whether the library's W^X in-process Nano Server STA & Win32 message-queue shim is active. |
 | `NANOSERVER_DISABLE_STA_SHIM=1` | `NanoServerOptions.ForceInProcessStaShim` / `NanoServerOptions.RefreshStaState()` | `false` (`OS shim enabled`) | Controls the container's OS-level native `nanoserver_sta_shim.dll` when present. Setting both `ADASKO_NANOSERVER_DISABLE_STA_SHIM=1` and `NANOSERVER_DISABLE_STA_SHIM=1` restores unshimmed Nano Server behavior (`E_NOTIMPL` on `STA`). |
 | `ADASKO_NANOSERVER_ENABLE_LEGACY_OLE2_SHIM=1` | `NanoServerOptions.EnableLegacyOle2Shim` | `false` | Opt-in W^X IAT shim for `OleRun`, `OleSaveToStream`, `OleLoadFromStream`, `CoInitialize`, `OleInitialize`, and `OleUninitialize` on older Nano Server images when the OS shim does not advertise OLE2 capability. |
-| `ADASKO_NANOSERVER_ENABLE_DISPENSER_FALLBACK=1` | `NanoServerOptions.EnableDispenserManagerFallback` | `false` | Opt-in static-lifetime pure native W^X `CLSID_DispenserManager` fallback for MDAC/OLE DB/Jet 4.0 consumers on older Nano Server images when `comsvcs.dll` and the OS shim capability are absent. |
+| `ADASKO_NANOSERVER_ENABLE_DISPENSER_MANAGER_FALLBACK=1` | `NanoServerOptions.EnableDispenserManagerFallback` | `false` | Opt-in static-lifetime pure native W^X `CLSID_DispenserManager` fallback for MDAC/OLE DB/Jet 4.0 consumers on older Nano Server images when `comsvcs.dll` and the OS shim capability are absent. |
 | *(startup helper)* | `NanoServerOptions.PrepareProcess()` | *(idempotent)* | Performs forwarder `PATH` initialization, base DLL preloading, and configured shim setup once on the startup thread before launching concurrent STA worker pools. |
 | *(STA pre-warm helper)* | `NanoServerOptions.EnsureCurrentStaThreadInitialized()` | *(idempotent per STA thread)* | Forces native `CoInitializeEx(0, COINIT_APARTMENTTHREADED)` (`OleMainThreadWndClass`) initialization on lazy CoreCLR STA threads while balancing its temporary refcount; called automatically by `Executor` on STA threads. |
 
@@ -524,9 +524,9 @@ Install the `dotnet-trace` tool separately if needed. Direct `Free` callers shou
 Want to peek under the hood or send a fix? From the repository root, on Windows:
 
 ```powershell
-dotnet restore AdaskoTheBeAsT.Interop.COM.slnx
-dotnet build AdaskoTheBeAsT.Interop.COM.slnx
-dotnet test --solution AdaskoTheBeAsT.Interop.COM.slnx
+dotnet restore AdaskoTheBeAsT.Interop.slnx
+dotnet build AdaskoTheBeAsT.Interop.slnx
+dotnet test --solution AdaskoTheBeAsT.Interop.slnx
 ```
 
 Requirements:
@@ -554,23 +554,23 @@ Install the corresponding x86/x64 runtime before testing that architecture. Defa
 
 The quick path stays here. The deeper dives have their own homes:
 
-- 📝 [Changelog](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/CHANGELOG.md): what's new in 5.0.0 and what changed in earlier releases.
-- 🚚 [Migration guide](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/MIGRATION.md): upgrade from 4.x to 5.0, 3.x to 4.0, or 2.x to 3.0 without guessing.
-- 🧩 [Advanced usage](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/advanced-usage.md): persistent multi-coclass scopes, worker module isolation, `ComClassFactory`, `ComManifestRewriter`, `ComAutomationLocaleScope`, `ComErrorDiagnostics`, `ComModuleQuirks`, `SafeArrayMarshal`, DI decorators, testing, and STA scheduling.
-- 🏗️ [Native builds and architecture](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/native-builds.md): make the DLL, manifest, and interop assembly agree on x86/x64.
-- 🧠 [Architecture decisions](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/adr/README.md): why the library works this way, including [ADR-0023](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/adr/0023-nanoserver-inproc-class-factory-fallback.md) through [ADR-0038](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/docs/adr/0038-rcw-free-inproc-server-probing-and-worker-manifest-rewriting.md).
+- 📝 [Changelog](CHANGELOG.md) (and consolidated [repository changelog](../../CHANGELOG.md)): what's new in 6.0.0 and what changed in earlier releases.
+- 🚚 [Migration guide](MIGRATION.md): upgrade from 4.x to 5.0+, 3.x to 4.0, or 2.x to 3.0 without guessing.
+- 🧩 [Advanced usage](advanced-usage.md): persistent multi-coclass scopes, worker module isolation, `ComClassFactory`, `ComManifestRewriter`, `ComAutomationLocaleScope`, `ComErrorDiagnostics`, `ComModuleQuirks`, `SafeArrayMarshal`, DI decorators, testing, and STA scheduling.
+- 🏗️ [Native builds and architecture](native-builds.md): make the DLL, manifest, and interop assembly agree on x86/x64.
+- 🧠 [Architecture decisions](adr/README.md): why the library works this way, including [ADR-0023](adr/0023-nanoserver-inproc-class-factory-fallback.md) through [ADR-0040](adr/0040-nano-server-data-access-compatibility.md).
 - 📖 [Microsoft: registration-free COM interop](https://learn.microsoft.com/en-us/dotnet/framework/interop/registration-free-com-interop).
 - 📖 [Microsoft: activation contexts](https://learn.microsoft.com/en-us/windows/win32/sbscs/activation-contexts).
 
 ## 🤝 Contributing
 
-Found a bug? Have a COM edge case worth a regression test? [Open an issue](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/issues) or send a pull request. Reproduction steps, target framework, process architecture, and a minimal manifest make a great starting point.
+Found a bug? Have a COM edge case worth a regression test? [Open an issue](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop/issues) or send a pull request. Reproduction steps, target framework, process architecture, and a minimal manifest make a great starting point.
 
 Please add tests for behavior changes and run the relevant builds and tests with analyzers enabled before submitting a pull request.
 
 ## 📄 License and credits
 
-Created and maintained by [Adam Pluciński](https://github.com/AdaskoTheBeAsT). Licensed under the [MIT License](https://github.com/AdaskoTheBeAsT/AdaskoTheBeAsT.Interop.COM/blob/main/LICENSE).
+Created and maintained by [Adam Pluciński](https://github.com/AdaskoTheBeAsT). Licensed under the [MIT License](../../LICENSE).
 
 ---
 

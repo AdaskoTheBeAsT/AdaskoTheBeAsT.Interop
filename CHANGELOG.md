@@ -5,9 +5,121 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0]
+
+Consolidates `AdaskoTheBeAsT.Interop.Execution`, `AdaskoTheBeAsT.Interop.Threading`,
+`AdaskoTheBeAsT.Interop.Unmanaged`, and `AdaskoTheBeAsT.Interop.COM` into a single
+repository and introduces `AdaskoTheBeAsT.Interop.Unmanaged.Generators` (eight NuGet
+packages in total) published under unified `6.0.0` releases while preserving each
+existing package's ID, assembly name, public namespace, and target framework matrix
+(`net11.0`, `net10.0`, `net481`, `net48`, `net472`; `Execution.AspNetCore` targets
+`net11.0;net10.0`; `Unmanaged.Generators` ships as a `netstandard2.0` C# analyzer
+package under `analyzers/dotnet/cs/`).
+
+### Added in 6.0.0 (`Execution`)
+
+- **Versioned hot-swappable resource snapshots (`AdaskoTheBeAsT.Interop.Execution`):**
+  `IVersionedResourceProvider<T>`, `VersionedResourceProvider<T>`,
+  `VersionedResourceLease<T>`, and `VersionedResourceChangedEventArgs` providing
+  thread-safe reference-counted snapshots with lazy/eager factories, manual
+  `CreateManual` providers, lock-free steady-state `TryAcquireIfChanged`,
+  `Reload` / `ReloadAndAcquire` / `Swap` / `SwapAndAcquire`, `ResourceChanged`
+  notifications, custom release actions, and deterministic disposal once the
+  last lease completes.
+- **Reentrancy guards, explicit `ShutdownAsync`, budget gates, and pipeline coordination (`AdaskoTheBeAsT.Interop.Execution` & `Execution.Hosting`):**
+  `IExecutionReentrancyGuard` and opt-in `RejectReentrantCalls` on
+  `ExecutionWorkerOptions`, `ExecutionWorkerPoolOptions`, and
+  `ExecutionStaPoolOptions`; idempotent `IExecutionDispatcher<TSession>.ShutdownAsync(ExecutionShutdownMode?, CancellationToken)`
+  and explicit shutdown-mode constructors on `ExecutionWorkerHostedService<TSession>`
+  and `ExecutionWorkerPoolHostedService<TSession>`; overflow-safe
+  `ExecutionBudgetGate` / `ExecutionBudgetLease` / `ExecutionBudgetSnapshot` for
+  concurrency-slot and aggregate/per-reservation byte budgets; and
+  `ExecutionPipelineCoordinator` / `ExecutionPipelineLease` for whole-pipeline
+  admission, cooperative `CancelPending` signalling, and drained teardown
+  ([ADR 0023](docs/adr/0023-reentrancy-guards-explicit-shutdown-budgets-and-pipeline-coordination.md)).
+
+### Added in 6.0.0 (`Unmanaged` & `Unmanaged.Generators`)
+
+- **Cross-platform native path resolution & atomic load-and-bind (`AdaskoTheBeAsT.Interop.Unmanaged`):**
+  `NativeLibraryPathResolver` and `NativeLibraryPathResolutionOptions` for
+  configured path/directory overrides, `runtimes/<rid>/native` probing with Linux
+  musl detection and glibc fallback, extra probe directories, and deterministic
+  deduplicated candidate lists, plus `UnmanagedLibrary.LoadAndBind<TBinding>` for
+  exception-safe library loading and export binding.
+- **Zero-allocation execution guard frame (`AdaskoTheBeAsT.Interop.Unmanaged`):**
+  `NativeExecutionFrame` (`ref struct`) and `NativeExecutionGuard.EnterFrame(...)`
+  for stack-bound, zero-allocation floating-point and thread-error-mode hygiene
+  (with `default` acting as a no-op frame for conditional guarding).
+- **Shared native memory contracts (`AdaskoTheBeAsT.Interop.Unmanaged`):**
+  `NativeUtf8View` (`readonly ref struct` distinguishing null vs non-null empty on
+  equality while `SequenceEqual` compares byte content), `NativeUtf8Input` /
+  `NativeUtf8Scope` (NUL-terminated UTF-8 marshaling and `ValidateNoEmbeddedNull`),
+  `NativeMemoryValidation`, `DependentSafeHandle` (child-before-parent safe
+  release ordering), and hardened `UnmanagedScratchBuffer` pointer leases with
+  `AllocateCopy` helpers ([ADR 0011](docs/unmanaged/adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md)).
+- **Callback lifecycle contracts (`AdaskoTheBeAsT.Interop.Unmanaged`):**
+  `NativeCallbackExceptionBoundary`, thread-scoped reentrant
+  `NativeCallbackStateSlot<TState>` / `NativeCallbackStateScope<TState>`,
+  zero-allocation `NativeCallbackStatePool<TState>` / `NativeCallbackStatePoolLease<TState>`,
+  generation-guarded `NativeCallbackToken` / `NativeCallbackTokenTable<TState>` /
+  `NativeCallbackLease<TState>`, and `NativeCallbackShutdownCoordinator`
+  ([ADR 0011](docs/unmanaged/adr/0011-shared-native-memory-and-callback-lifecycle-contracts.md)).
+- **Instance-bound native API source generator (`AdaskoTheBeAsT.Interop.Unmanaged` + `AdaskoTheBeAsT.Interop.Unmanaged.Generators`):**
+  public `[NativeApi]` and `[NativeExport]` attributes plus a standalone
+  development-only Roslyn `IIncrementalGenerator` emitting cached
+  `delegate* unmanaged[Cdecl|Stdcall]` fields on modern .NET and concrete
+  `[UnmanagedFunctionPointer]` delegates on `.NET Framework`, optional `Has<Method>`
+  capability checks, non-colliding constructors (`InitializeNativeExports`), and
+  raw-ABI compile-time diagnostics `ATI0001`–`ATI0005`, `ATI0012`, `ATI0015`–`ATI0019`
+  ([ADR 0012](docs/unmanaged/adr/0012-instance-bound-native-api-source-generator.md)),
+  extended with blittable `ref`/`out`/`in`/`ref readonly` parameters,
+  `CLong` / `CULong` support, `SetLastError` on `[NativeApi]` / `[NativeExport]`,
+  parameterless `[NativeExport]` method-name defaults with `AlternateNames`
+  fallback chains, and opt-in `[NativeUtf8]`, `[NativeUtf16]`, and `[NativeAnsi]`
+  string parameter marshaling
+  ([ADR 0015](docs/unmanaged/adr/0015-runtime-ownership-cleanup-pinned-libraries-and-extended-native-api-generation.md)).
+- **Process-wide native runtime ownership, rollback cleanup, pinned libraries, and scoped string/BSTR helpers (`AdaskoTheBeAsT.Interop.Unmanaged`):**
+  `NativeRuntimeOwnership` / `NativeRuntimeOwnershipLease`, `NativeCleanup`,
+  `ProcessPinnedLibrary` / `ProcessPinnedLibrary<TBinding>`, pinned library reuse in
+  `IsolatedLibrarySet`, 2-string `NativeUtf8Input.InvokeWithNullTerminated` +
+  `WriteNullTerminated(string, byte*, int)`, `CP_ACP` ANSI (`NativeAnsiScope` and
+  `NativeByteString` ANSI helpers), `NativeByteString.ReadNullTerminatedUtf16`,
+  scoped ASCII / Latin-1 / pinned UTF-16 helpers, `ScopedBStr`, and
+  `ScopedAnsiBStr` ([ADR 0015](docs/unmanaged/adr/0015-runtime-ownership-cleanup-pinned-libraries-and-extended-native-api-generation.md)).
+
+### Consolidated Package Baselines
+
+- **Execution (from `3.1.0`):** Includes `ExecutionPoolConfiguration` (`IsValid` and
+  `ConfigureStaPool`; see [ADR 0021](docs/adr/0021-hosted-pool-configuration.md)) and
+  all `3.0.0` `.NET 11` execution, hosting, and ASP.NET Core features documented below.
+- **Threading (from `5.0.0`):** Includes `.NET 11` retargeting, default native COM STA
+  verification, synchronous `SingleThreadedApartmentTask.Run`, `ThreadAffinity`,
+  `StaApartment` / `StaApartmentScope`, culture and `SetThreadLocale` hygiene,
+  `CreateThreadScope`, `MaxStackSize`, opt-in post-work message pumping and x86 FPU
+  hygiene, and cooperative `ValueTask` deadline timeouts. See
+  [`docs/threading/CHANGELOG.md`](docs/threading/CHANGELOG.md).
+- **Unmanaged (from `5.1.0` + `6.0.0` additions above):** Includes `5.0.0` `.NET 11`,
+  isolation, and PE-editing features plus `5.1.0` per-slot `WorkerSlotLease.Generation`
+  and `UnmanagedLibrary.GetRequiredUnmanagedFunction<TDelegate>`
+  ([ADR 0010](docs/unmanaged/adr/0010-worker-generations-and-required-delegates.md)).
+  See [`docs/unmanaged/CHANGELOG.md`](docs/unmanaged/CHANGELOG.md).
+- **COM (from `5.1.0`):** Includes `5.0.0` `.NET 11`, activation scopes, and Nano
+  Server shims plus `5.1.0` thread-affine `ScopedComInstance<T>` instance leases
+  ([ADR 0039](docs/com/adr/0039-scoped-com-instances.md)) and opt-in x86 Nano Server
+  `NanoServerDataAccessCompatibility` setup for private legacy data access components
+  ([ADR 0040](docs/com/adr/0040-nano-server-data-access-compatibility.md)). See
+  [`docs/com/CHANGELOG.md`](docs/com/CHANGELOG.md).
+
 ## [3.1.0]
 
 Adds a shared hosted STA pool configuration and validation helper without changing existing worker defaults.
+
+### Added
+
+- `ExecutionPoolConfiguration.IsValid` for options validation and `ConfigureStaPool`
+  for hosted STA pool callbacks, letting callers supply their own worker limit
+  while keeping custom stack sizing, startup hooks, and deadline application in
+  their integration ([ADR 0021](docs/adr/0021-hosted-pool-configuration.md)).
 
 ## [3.0.0]
 
@@ -353,6 +465,19 @@ fault-event ordering, option mutation, and validation also change. See the
   workers and pools. These tests target .NET 8/9/10 and .NET Framework
   4.7.2/4.8/4.8.1; this
   entry does not claim a new coverage percentage or benchmark result.
+
+### Upgrade summary (1.0.0 vs. 2.0.0)
+
+| If your application... | What could go wrong in 1.0.0 | What 2.0.0 improves |
+| --- | --- | --- |
+| Uses `ExecuteValueAsync` under load | A caller could return a pooled source while the worker still used it; delegate failures bypassed worker recovery. | Completion is the worker's last access to the item. Task and ValueTask requests share failure, cancellation, recycling, and outcome reporting. |
+| Recycles native sessions | A request could report success before required teardown finished. | Awaiting the request includes recycle teardown. Cleanup failures become observable instead of looking like successful work. |
+| Submits work before initialization finishes | An async submission could block its calling thread on session creation. | Submissions enqueue without waiting for creation and retain per-worker FIFO order. Startup failures settle the returned requests. |
+| Shuts down from several places | A repeated or reentrant disposal could make an external caller think teardown was already complete. | Every external `DisposeAsync()` joins actual teardown, even after a synchronous disposal timeout. |
+| Receives bursts of work | Admission was unbounded. | Opt into `QueueCapacity` to limit waiting requests and reject excess work explicitly, including during startup. |
+| Needs a shutdown policy | Pending-work handling was not an explicit choice. | Choose `Drain` or `CancelPending`. Hosted shutdown also observes the host's cancellation deadline without canceling cleanup. |
+| Relies on faults and tracing | Fault handlers ran on the owning thread before `Fault` was published; listener errors could disrupt execution. | Fault state is latched before off-thread notification. Listener exceptions are contained, and spans use the submitting request's activity context. |
+| Reuses options or custom pool schedulers | Later option mutations could alter live behavior; a scheduler could select a foreign concrete worker. | Workers snapshot configuration, pools reject non-members, and partial pool construction rolls back earlier workers. |
 
 ### Scope
 

@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 using System.Threading;
@@ -11,7 +11,7 @@ namespace AdaskoTheBeAsT.Interop.Threading;
 /// <summary>
 /// Inspects and initializes Windows COM/OLE single-threaded apartment (STA) state on the current thread.
 /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 public static class StaApartment

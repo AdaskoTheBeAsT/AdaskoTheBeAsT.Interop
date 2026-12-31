@@ -180,7 +180,7 @@ public class PeImageEditorTests
         Marshal.PtrToStringUni(newUtf16Ptr).Should().Be("WKR_42");
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [Fact]
     public void ReplaceVerifiedBytesAtRva_SpanOverload_AppliesIdempotentlyAndValidatesLengths()
     {

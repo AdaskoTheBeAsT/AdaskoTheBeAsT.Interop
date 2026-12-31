@@ -1,7 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -10,7 +10,7 @@ namespace AdaskoTheBeAsT.Interop.Threading.Test;
 // One message-only window, created and disposed on its owning STA.
 // Window destruction must run on the owning STA, never on the finalizer thread.
 #pragma warning disable CA2216
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 [SupportedOSPlatform("windows")]
 #endif
 internal sealed class MessageWindow : IDisposable

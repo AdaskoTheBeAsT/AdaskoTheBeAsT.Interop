@@ -1,6 +1,6 @@
 using System;
 using System.Globalization;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.IO;
 using System.Reflection.PortableExecutable;
 #endif
@@ -116,6 +116,7 @@ internal static class PeHeaderParser
         }
 
         var isPe32Plus = ResolveMagic(ReadUInt16(buffer, optOffset), machine, optionalHeaderSize, imageLabel);
+        var imageBase = isPe32Plus ? ReadUInt64(buffer, optOffset + 24) : ReadUInt32(buffer, optOffset + 28);
         var sizeOfImage = ReadUInt32(buffer, optOffset + 56);
         var sizeOfHeaders = ReadUInt32(buffer, optOffset + 60);
         var numRvaOffset = isPe32Plus ? optOffset + 108 : optOffset + 92;
@@ -145,8 +146,8 @@ internal static class PeHeaderParser
             sizeOfHeaders,
             sizeOfImage,
             imageLabel);
-#if NET8_0_OR_GREATER
-        CrossValidateWithPeReader(buffer, imageLabel, validation, machine, isPe32Plus, sectionCount);
+#if NET10_0_OR_GREATER
+        CrossValidateWithPeReader(buffer, imageLabel, validation, machine, isPe32Plus, imageBase, sectionCount);
 #endif
         return BuildHeaderInfo(
             buffer,
@@ -156,6 +157,7 @@ internal static class PeHeaderParser
             numDataDirs,
             machine,
             isPe32Plus,
+            imageBase,
             sizeOfImage,
             sizeOfHeaders,
             sections,
@@ -172,6 +174,7 @@ internal static class PeHeaderParser
         uint numDataDirs,
         ushort machine,
         bool isPe32Plus,
+        ulong imageBase,
         uint sizeOfImage,
         uint sizeOfHeaders,
         PeSectionSlice[] sections,
@@ -204,6 +207,7 @@ internal static class PeHeaderParser
         {
             Machine = machine,
             IsPe32Plus = isPe32Plus,
+            ImageBase = imageBase,
             SizeOfImage = sizeOfImage,
             SizeOfHeaders = sizeOfHeaders,
             TimeDateStampFileOffset = coffOffset + 4,
@@ -429,13 +433,14 @@ internal static class PeHeaderParser
         return sections;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private static void CrossValidateWithPeReader(
         byte[] buffer,
         string imageLabel,
         PeImageValidationOptions validation,
         ushort expectedMachine,
         bool expectedPe32Plus,
+        ulong expectedImageBase,
         ushort expectedSectionCount)
     {
         try
@@ -450,6 +455,7 @@ internal static class PeHeaderParser
 
             if ((ushort)headers.CoffHeader.Machine != expectedMachine
                 || (headers.PEHeader.Magic == PEMagic.PE32Plus) != expectedPe32Plus
+                || headers.PEHeader.ImageBase != expectedImageBase
                 || headers.SectionHeaders.Length != expectedSectionCount)
             {
                 throw CreateBadImage(imageLabel, "PEHeaders metadata disagreed with raw COFF header layout.");

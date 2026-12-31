@@ -100,6 +100,43 @@ public static class ExecutionWorkerHostingExtensions
     }
 
     /// <summary>
+    /// Registers <see cref="IExecutionWorker{TSession}"/>,
+    /// <see cref="IExecutionDispatcher{TSession}"/>, and
+    /// <see cref="ExecutionWorkerHostedService{TSession}"/> as singletons using a
+    /// <see cref="LeasedExecutionSessionFactory{TSession, TLease}"/>.
+    /// </summary>
+    /// <typeparam name="TSession">The session type exposed to submitted work items.</typeparam>
+    /// <typeparam name="TLease">The disposable lease resource paired with each live session.</typeparam>
+    /// <param name="services">The service collection to mutate.</param>
+    /// <param name="acquireLease">Delegate invoked on the dedicated worker thread to acquire a lease.</param>
+    /// <param name="createSession">Delegate invoked on the dedicated worker thread with the acquired lease to create a session.</param>
+    /// <param name="configure">Optional <see cref="IServiceProvider"/>-aware options configuration delegate.</param>
+    /// <param name="disposeSession">Optional delegate invoked on the dedicated worker thread to dispose a session before releasing its lease.</param>
+    /// <returns>The same <paramref name="services"/> for chaining.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="services"/>, <paramref name="acquireLease"/>, or <paramref name="createSession"/> is <see langword="null"/>.
+    /// </exception>
+    public static IServiceCollection AddExecutionWorkerHostedService<TSession, TLease>(
+        this IServiceCollection services,
+        Func<IServiceProvider, SessionLifecycleContext, CancellationToken, TLease> acquireLease,
+        Func<IServiceProvider, TLease, SessionLifecycleContext, CancellationToken, TSession> createSession,
+        Action<IServiceProvider, ExecutionWorkerOptions>? configure = null,
+        Action<TSession, SessionLifecycleContext>? disposeSession = null)
+        where TSession : class
+        where TLease : class, IDisposable
+    {
+        ThrowIfNull(services, nameof(services));
+        ThrowIfNull(acquireLease, nameof(acquireLease));
+        ThrowIfNull(createSession, nameof(createSession));
+
+        services.AddExecutionWorker(acquireLease, createSession, configure, disposeSession);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, ExecutionWorkerHostedService<TSession>>());
+
+        return services;
+    }
+
+    /// <summary>
     /// Registers <see cref="IExecutionWorkerPool{TSession}"/>,
     /// <see cref="IExecutionDispatcher{TSession}"/>, and
     /// <see cref="ExecutionWorkerPoolHostedService{TSession}"/> as singletons.
@@ -247,6 +284,43 @@ public static class ExecutionWorkerHostingExtensions
         ThrowIfNull(createSession, nameof(createSession));
 
         services.AddExecutionWorkerPool(createSession, configure, disposeSession);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, ExecutionWorkerPoolHostedService<TSession>>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers <see cref="IExecutionWorkerPool{TSession}"/>,
+    /// <see cref="IExecutionDispatcher{TSession}"/>, and
+    /// <see cref="ExecutionWorkerPoolHostedService{TSession}"/> as singletons using a
+    /// <see cref="LeasedExecutionSessionFactory{TSession, TLease}"/>.
+    /// </summary>
+    /// <typeparam name="TSession">The session type exposed to submitted work items.</typeparam>
+    /// <typeparam name="TLease">The disposable lease resource paired with each live session.</typeparam>
+    /// <param name="services">The service collection to mutate.</param>
+    /// <param name="acquireLease">Delegate invoked on each dedicated worker thread to acquire a lease.</param>
+    /// <param name="createSession">Delegate invoked on each dedicated worker thread with the acquired lease to create a session.</param>
+    /// <param name="configure">Optional <see cref="IServiceProvider"/>-aware options configuration delegate.</param>
+    /// <param name="disposeSession">Optional delegate invoked on the dedicated worker thread to dispose a session before releasing its lease.</param>
+    /// <returns>The same <paramref name="services"/> for chaining.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="services"/>, <paramref name="acquireLease"/>, or <paramref name="createSession"/> is <see langword="null"/>.
+    /// </exception>
+    public static IServiceCollection AddExecutionWorkerPoolHostedService<TSession, TLease>(
+        this IServiceCollection services,
+        Func<IServiceProvider, SessionLifecycleContext, CancellationToken, TLease> acquireLease,
+        Func<IServiceProvider, TLease, SessionLifecycleContext, CancellationToken, TSession> createSession,
+        Action<IServiceProvider, ExecutionWorkerPoolOptions>? configure = null,
+        Action<TSession, SessionLifecycleContext>? disposeSession = null)
+        where TSession : class
+        where TLease : class, IDisposable
+    {
+        ThrowIfNull(services, nameof(services));
+        ThrowIfNull(acquireLease, nameof(acquireLease));
+        ThrowIfNull(createSession, nameof(createSession));
+
+        services.AddExecutionWorkerPool(acquireLease, createSession, configure, disposeSession);
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, ExecutionWorkerPoolHostedService<TSession>>());
 

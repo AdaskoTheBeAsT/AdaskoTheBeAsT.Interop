@@ -32,9 +32,11 @@ try {
             Set-Content -LiteralPath (Join-Path $copy 'Directory.Build.targets') -Value '<Project />'
         }
         foreach ($tfm in @('net11.0', 'net10.0', 'net472')) {
-            dotnet build (Join-Path $copy 'src/AdaskoTheBeAsT.Interop.Unmanaged/AdaskoTheBeAsT.Interop.Unmanaged.csproj') -c Release -f $tfm -p:ContinuousIntegrationBuild=true -p:GeneratePackageOnBuild=false --nologo
+            dotnet build (Join-Path $copy 'src/AdaskoTheBeAsT.Interop.Unmanaged/AdaskoTheBeAsT.Interop.Unmanaged.csproj') -c Release -f $tfm -p:ContinuousIntegrationBuild=true -p:GeneratePackageOnBuild=false -p:HUSKY=0 --disable-build-servers --nologo
             if ($LASTEXITCODE -ne 0) { throw "Clean build failed for $name/$tfm." }
         }
+        dotnet build (Join-Path $copy 'src/AdaskoTheBeAsT.Interop.Unmanaged.Generators/AdaskoTheBeAsT.Interop.Unmanaged.Generators.csproj') -c Release -f netstandard2.0 -p:ContinuousIntegrationBuild=true -p:GeneratePackageOnBuild=false -p:HUSKY=0 --disable-build-servers --nologo
+        if ($LASTEXITCODE -ne 0) { throw "Clean build failed for $name/Generators." }
     }
     foreach ($tfm in @('net11.0', 'net10.0', 'net472')) {
         foreach ($extension in @('dll', 'pdb')) {
@@ -45,8 +47,30 @@ try {
             Write-Host "$tfm $extension : identical SHA256 across independent checkout paths."
         }
     }
+    foreach ($extension in @('dll', 'pdb')) {
+        $relative = "src/AdaskoTheBeAsT.Interop.Unmanaged.Generators/bin/Release/netstandard2.0/AdaskoTheBeAsT.Interop.Unmanaged.Generators.$extension"
+        $first = (Get-FileHash -LiteralPath (Join-Path $scratch "first/$relative")).Hash
+        $second = (Get-FileHash -LiteralPath (Join-Path $scratch "second/$relative")).Hash
+        if ($first -ne $second) { throw "Non-deterministic Generators $extension." }
+        Write-Host "Generators netstandard2.0 $extension : identical SHA256 across independent checkout paths."
+    }
 }
 finally {
     # Only these two script-created clones are removed, never the source working tree.
-    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
+    if (Test-Path -LiteralPath $scratch) {
+        for ($attempt = 0; $attempt -lt 5; $attempt++) {
+            try {
+                Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction Stop
+                break
+            }
+            catch {
+                if ($attempt -eq 4) {
+                    Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                else {
+                    Start-Sleep -Milliseconds 250
+                }
+            }
+        }
+    }
 }

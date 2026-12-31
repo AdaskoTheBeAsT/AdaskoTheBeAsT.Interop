@@ -146,6 +146,15 @@ public sealed class ExecutionWorkerOptions
     /// </summary>
     public Func<IDisposable?>? CreateWorkerThreadScope { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether lifecycle and execution calls originating
+    /// from the worker's own dedicated thread or from inside <see cref="BeforeThreadStart"/>
+    /// are rejected with <see cref="InvalidOperationException"/>. Defaults to
+    /// <see langword="false"/> to preserve existing reentrant disposal and nested
+    /// submission behavior.
+    /// </summary>
+    public bool RejectReentrantCalls { get; set; }
+
     // S3928 / MA0015 / S3236 disabled: Validate() validates the instance's
     // public properties (it has no parameters). The paramName argument is used
     // to surface the offending property name to callers, matching the
@@ -196,5 +205,6 @@ public sealed class ExecutionWorkerOptions
         BeforeThreadStart = BeforeThreadStart,
         OnWorkerThreadStart = OnWorkerThreadStart,
         CreateWorkerThreadScope = CreateWorkerThreadScope,
+        RejectReentrantCalls = RejectReentrantCalls,
     };
 }

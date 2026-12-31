@@ -2,7 +2,7 @@
 
 > A focused .NET interop monorepo for dedicated-thread execution, Windows STA/COM threading, native library isolation, and registration-free COM workloads.
 
-**Consolidated repository:** This repository hosts four independent package families (seven NuGet packages), each preserving its own package ID, assembly name, public namespace, and target framework matrix, published together under unified `vX.Y.Z` releases starting at `6.0.0`.
+**Consolidated repository:** This repository hosts four independent package families (eight NuGet packages), each preserving its own package ID, assembly name, public namespace, and target framework matrix, published together under unified `vX.Y.Z` releases starting at `6.0.0`.
 
 [![NuGet Execution](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.svg?label=Execution&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)
 [![NuGet DI](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.DependencyInjection.svg?label=Execution.DI&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)
@@ -10,55 +10,14 @@
 [![NuGet AspNetCore](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Execution.AspNetCore.svg?label=Execution.AspNetCore&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/)
 [![NuGet Threading](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Threading.svg?label=Threading&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/)
 [![NuGet Unmanaged](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Unmanaged.svg?label=Unmanaged&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/)
+[![NuGet Unmanaged Generators](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.Unmanaged.Generators.svg?label=Unmanaged.Generators&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged.Generators/)
 [![NuGet COM](https://img.shields.io/nuget/v/AdaskoTheBeAsT.Interop.COM.svg?label=COM&logo=nuget)](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 ![TFMs](https://img.shields.io/badge/TFMs-net11.0%20%7C%20net10.0%20%7C%20net4.7.2%E2%80%93net4.8.1-512BD4?logo=dotnet)
 ![Warnings](https://img.shields.io/badge/warnings--as--errors-on-green)
 ![Deterministic](https://img.shields.io/badge/deterministic%20build-on-blue)
 
-## Package Families
-
-| Family | Package(s) | Version | Release Tag | Platforms | Documentation |
-| --- | --- | --- | --- | --- | --- |
-| **Execution** | [`AdaskoTheBeAsT.Interop.Execution`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)<br/>[`AdaskoTheBeAsT.Interop.Execution.DependencyInjection`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)<br/>[`AdaskoTheBeAsT.Interop.Execution.Hosting`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)<br/>[`AdaskoTheBeAsT.Interop.Execution.AspNetCore`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/) (`net11.0;net10.0`) | `6.0.0` | `vX.Y.Z` | Cross-platform (STA on Windows) | Below, [`CHANGELOG.md`](./CHANGELOG.md), [`docs/adr/`](docs/adr/README.md) |
-| **Threading** | [`AdaskoTheBeAsT.Interop.Threading`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/) | `6.0.0` | `vX.Y.Z` | Windows (portable timeout/affinity subset on Linux) | [`docs/threading/README.md`](docs/threading/README.md), [`CHANGELOG.md`](docs/threading/CHANGELOG.md), [`MIGRATION.md`](docs/threading/MIGRATION.md) |
-| **Unmanaged** | [`AdaskoTheBeAsT.Interop.Unmanaged`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/) | `6.0.0` | `vX.Y.Z` | Windows, Linux, macOS | [`docs/unmanaged/README.md`](docs/unmanaged/README.md), [`CHANGELOG.md`](docs/unmanaged/CHANGELOG.md), [`MIGRATION.md`](docs/unmanaged/MIGRATION.md) |
-| **COM** | [`AdaskoTheBeAsT.Interop.COM`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/) | `6.0.0` | `vX.Y.Z` | Windows (`AnyCPU` managed library; Nano Server 2025 fallback) | [`docs/com/README.md`](docs/com/README.md), [`CHANGELOG.md`](docs/com/CHANGELOG.md), [`MIGRATION.md`](docs/com/MIGRATION.md) |
-
-### Install
-
-```powershell
-# Execution family
-dotnet add package AdaskoTheBeAsT.Interop.Execution
-dotnet add package AdaskoTheBeAsT.Interop.Execution.DependencyInjection
-dotnet add package AdaskoTheBeAsT.Interop.Execution.Hosting
-dotnet add package AdaskoTheBeAsT.Interop.Execution.AspNetCore
-
-# Companion interop packages (zero cross-family dependencies)
-dotnet add package AdaskoTheBeAsT.Interop.Threading
-dotnet add package AdaskoTheBeAsT.Interop.Unmanaged
-dotnet add package AdaskoTheBeAsT.Interop.COM
-```
-
-### Solutions & Repository Layout
-
-- **`AdaskoTheBeAsT.Interop.slnx`** — Full Windows managed solution (all 7 `src/` packages + all 8 `test/` projects, including Windows COM and native CMake/MSVC fixtures).
-- **`AdaskoTheBeAsT.Interop.Portable.slnx`** — Cross-platform managed solution for Linux/macOS (all 7 `src/` packages + 7 portable test projects, excluding Windows-only `COM.Test`).
-- **`native/NativeCOM/NativeCOM.slnx`** — Standalone Visual C++ ATL solution for the `NativeCOM` Windows test fixture.
-- **`samples/`** — `MutexProbe`, `StaService`, and `NativeSmoke` (including Trimmed and NativeAOT smoke modes).
-- **`benchmarks/`** — `Threading.Benchmarks` and `CallbackBenchmarks`.
-- **`scripts/`** — Validation, CI, and release allowlist scripts under `scripts/ci/`, `scripts/threading/`, and `scripts/unmanaged/`.
-
----
-
-## Execution Family (`6.0.0`)
-
-**New in 3.1:** Use `ExecutionPoolConfiguration.IsValid` in your options validation
-and `ConfigureStaPool` in the hosted pool callback. Pass your own worker limit and
-keep any custom stack size, startup hooks, or deadline application in your integration.
-See [ADR 0021](docs/adr/0021-hosted-pool-configuration.md).
-
-### 🔬 Code quality — SonarCloud
+## 🔬 Code quality — SonarCloud
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)](https://sonarcloud.io/component_measures?id=AdaskoTheBeAsT_AdaskoTheBeAsT.Interop&metric=coverage)
@@ -74,7 +33,89 @@ See [ADR 0021](docs/adr/0021-hosted-pool-configuration.md).
 
 ---
 
-## 👋 Hello, interop friend
+## Why `AdaskoTheBeAsT.Interop` vs. Microsoft Native Interop (`[DllImport]` and `[LibraryImport]`)
+
+Microsoft ships two built-in native interop mechanisms: classic runtime P/Invoke (**`[DllImport]`**) and modern source-generated P/Invoke (**`[LibraryImport]`**, `.NET 7+`). Both excel at calling **stateless, fixed-name OS or single-instance C libraries**.
+
+Production native and COM integrations quickly run into problems that neither `[DllImport]` nor `[LibraryImport]` addresses: runtime-configured library paths, stateful legacy DLLs that must be isolated per worker, deterministic unloading/recycling, shared code across `.NET Framework` and `.NET 10/11`, zero-allocation callbacks, FPU/error-dialog corruption, dedicated STA/worker threads, and registration-free COM on Windows Nano Server.
+
+| Capability / Problem | Microsoft `[DllImport]` (Runtime P/Invoke) | Microsoft `[LibraryImport]` (Source-Generated P/Invoke) | `AdaskoTheBeAsT.Interop` Suite |
+| --- | --- | --- | --- |
+| **Target frameworks** | `.NET Framework` and modern `.NET` | **Modern `.NET 7+` only** (unavailable on `.NET Framework`) | **Single declaration across `net11.0`, `net10.0`, and `net472`–`net481`** (`[NativeApi]` emits `delegate* unmanaged[...]` on modern `.NET` and cached `[UnmanagedFunctionPointer]` delegates on `.NET Framework`). |
+| **Dispatch & AOT / Trimming** | Runtime IL marshaling stubs; reflection/marshaling can break NativeAOT & trimming | Compile-time stubs; NativeAOT & trimming friendly | **Compile-time `[NativeApi]` source generator** (`Unmanaged.Generators`, dev-only analyzer, zero Roslyn runtime deployment); direct unmanaged function pointers on modern `.NET`; NativeAOT & trimming safe. |
+| **Library binding model** | Static compile-time DLL name; **one process-global instance** | Static compile-time DLL name; `SetDllImportResolver` is still assembly/name-scoped, not per-instance | **Instance-bound** (`UnmanagedLibrary` + `[NativeApi]`): bind multiple independent library handles simultaneously with explicit lifetime and `GC.KeepAlive` protection. |
+| **Multiple isolated copies of stateful native DLLs** | Not supported (OS loader returns the same `HMODULE`) | Not supported | **`IsolatedLibrarySet` + `WorkerSlotAllocator` + `PeImageEditor`**: stages isolated per-worker DLL graphs and companion files with verified PE32/PE32+ import rewriting so stateful native engines scale across parallel workers. |
+| **Runtime path & RID discovery** | OS loader search order only | Manual `NativeLibrary.SetDllImportResolver` boilerplate | **`NativeLibraryPathResolver`** (RID-aware probing, config-driven paths, explicit `LoadLibraryEx` search flags) and **`ProcessPinnedLibrary`**. |
+| **Optional / version-probed vendor exports** | Fails lazily with `EntryPointNotFoundException` when called | Same | **`[NativeExport(..., Optional = true)]`** emits `Has<Method>` capability properties + `TryGetExport`, validated up front via `UnmanagedLibrary.LoadAndBind<TBinding>`. |
+| **Deterministic unload & recycling** | Cannot unload loaded modules | Cannot unload without bypassing `[LibraryImport]` and hand-writing `NativeLibrary` wrappers | Explicit `SafeLibraryHandle` / `UnmanagedLibrary` disposal, `PinnedLibraryCache`, and automatic session recycling after *N* calls or failures via `ExecutionWorker<TSession>`. |
+| **Compile-time ABI & string/buffer hygiene** | Silent runtime marshaling pitfalls (`bool`, `char`, `LayoutKind.Auto`, hidden heap allocations) | Strict blittability + custom marshallers (requires manual marshaller boilerplate for stackalloc/pooled ANSI or UTF-8) | Strict raw-ABI diagnostics (**`ATI0001`–`ATI0019`**), `CLong`/`CULong`, zero-alloc stackalloc-with-pool-fallback **`[NativeUtf8]` / `[NativeUtf16]` / `[NativeAnsi]`** (`CP_ACP`), `NativeByteString`, `ScopedBStr` / `ScopedAnsiBStr`, and `UnmanagedScratchBuffer`. |
+| **Reverse-interop callbacks (native -> managed)** | Manual delegate pinning, `GCHandle` allocations, native crashes on escaped exceptions, teardown races | Same (plus `[UnmanagedCallersOnly]` requires manual state passing and pooling) | **`DelegatePin`**, **`NativeCallbackStatePool<T>`** (0 B steady-state pooling), **`NativeCallbackTokenTable<T>`**, **`NativeCallbackExceptionBoundary`**, and **`NativeCallbackShutdownCoordinator`**. |
+| **Native execution guards & legacy binary fixes** | None | None | **`NativeExecutionGuard.EnterFrame()`** (masks x87/SSE FPU control-word corruption and Windows error popups), **`LoadedModuleMemory`** (runtime IAT redirection / verified RVA patching), and opt-in `win-x86` **`LargeAddressAware`** apphost stamping. |
+| **Dedicated thread affinity, STA pumping & worker pools** | None (runs on arbitrary thread-pool threads) | None | **`Execution`** (`ExecutionWorker` / `ExecutionWorkerPool`, FIFO channels, pooled `ValueTask`, bounded queues, deadlines, DI/Hosting/HealthChecks/AspNetCore, OpenTelemetry) + **`Threading`** (Windows STA scheduler, `StaApartment`, `StaYield`, culture/LCID hygiene, named mutexes). |
+| **Registration-free COM & Nano Server 2025** | Outside P/Invoke scope; built-in COM / `[GeneratedComInterface]` relies on registry or OS SxS (`sxs.dll`) | Outside P/Invoke scope | **`AdaskoTheBeAsT.Interop.COM`**: registration-free `ActCtx` scopes, `ComClassFactory`, `ScopedComInstance<T>`, `ComManifestRewriter`, `IErrorInfo`/VB6 diagnostics, and automatic in-process `DllGetClassObject` + W^X STA shims on **Windows Nano Server 2025**. |
+
+### What This Set of Libraries Solves Together
+
+- **`Unmanaged` + `Unmanaged.Generators`** replace hand-rolled `NativeLibrary`/`LoadLibraryEx`/`Marshal.GetDelegateForFunctionPointer` boilerplate with compile-time, instance-bound, zero-allocation raw-ABI bindings, per-worker DLL isolation, callback lifecycle safety, and FPU/error-mode guards across `.NET Framework` and `.NET 10/11`.
+- **`Execution`** wraps any thread-affine native or COM session in a dedicated worker or worker pool with FIFO ordering, backpressure, deadlines, automatic recycling, ASP.NET Core / Generic Host integration, and OpenTelemetry observability.
+- **`Threading`** provides dedicated Windows STA scheduling, cooperative message pumping, Win32 locale/culture hygiene, named cross-process mutexes, and linked-deadline task timeouts.
+- **`COM`** runs legacy and vendor COM DLLs without `regsvr32` or global registry state, including headless Windows Nano Server 2025 containers where Side-by-Side activation is absent.
+
+> **When Microsoft built-ins are enough:** If you only call stateless OS APIs or a single fixed-name native library with simple signatures on modern `.NET`, stick with `[LibraryImport]` (or `[DllImport]` on `.NET Framework`). Reach for `AdaskoTheBeAsT.Interop` when lifetime, isolation, multi-TFM parity, callback safety, threading, or registration-free COM matter.
+
+---
+
+## 📦 Package Families
+
+| Family | Package(s) | Version | Release Tag | Platforms | Documentation |
+| --- | --- | --- | --- | --- | --- |
+| **Execution** | [`AdaskoTheBeAsT.Interop.Execution`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution/)<br/>[`AdaskoTheBeAsT.Interop.Execution.DependencyInjection`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.DependencyInjection/)<br/>[`AdaskoTheBeAsT.Interop.Execution.Hosting`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/)<br/>[`AdaskoTheBeAsT.Interop.Execution.AspNetCore`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/) (`net11.0;net10.0`) | `6.0.0` | `vX.Y.Z` | Cross-platform (STA on Windows) | [Execution Family](#execution-family-600), [`CHANGELOG.md`](./CHANGELOG.md), [`docs/adr/`](docs/adr/README.md) |
+| **Unmanaged** | [`AdaskoTheBeAsT.Interop.Unmanaged`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged/)<br/>[`AdaskoTheBeAsT.Interop.Unmanaged.Generators`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Unmanaged.Generators/) (analyzer) | `6.0.0` | `vX.Y.Z` | Windows, Linux, macOS | [Unmanaged Family](#unmanaged-family-600), [`docs/unmanaged/README.md`](docs/unmanaged/README.md), [`docs/unmanaged/generators.md`](docs/unmanaged/generators.md), [`CHANGELOG.md`](docs/unmanaged/CHANGELOG.md), [`MIGRATION.md`](docs/unmanaged/MIGRATION.md) |
+| **Threading** | [`AdaskoTheBeAsT.Interop.Threading`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Threading/) | `6.0.0` | `vX.Y.Z` | Windows (portable timeout/affinity subset on Linux) | [Threading Family](#threading-family-600), [`docs/threading/README.md`](docs/threading/README.md), [`CHANGELOG.md`](docs/threading/CHANGELOG.md), [`MIGRATION.md`](docs/threading/MIGRATION.md) |
+| **COM** | [`AdaskoTheBeAsT.Interop.COM`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.COM/) | `6.0.0` | `vX.Y.Z` | Windows (`AnyCPU` managed library; Nano Server 2025 fallback) | [COM Family](#com-family-600), [`docs/com/README.md`](docs/com/README.md), [`CHANGELOG.md`](docs/com/CHANGELOG.md), [`MIGRATION.md`](docs/com/MIGRATION.md) |
+
+See [`CHANGELOG.md`](./CHANGELOG.md) (and each family's changelog linked above) for full release notes and version history.
+
+### ⬇️ Install
+
+```powershell
+# Execution family
+dotnet add package AdaskoTheBeAsT.Interop.Execution
+dotnet add package AdaskoTheBeAsT.Interop.Execution.DependencyInjection
+dotnet add package AdaskoTheBeAsT.Interop.Execution.Hosting
+dotnet add package AdaskoTheBeAsT.Interop.Execution.AspNetCore
+
+# Companion interop packages (zero cross-family dependencies)
+dotnet add package AdaskoTheBeAsT.Interop.Threading
+dotnet add package AdaskoTheBeAsT.Interop.Unmanaged
+dotnet add package AdaskoTheBeAsT.Interop.Unmanaged.Generators
+dotnet add package AdaskoTheBeAsT.Interop.COM
+```
+
+Symbols ship as `.snupkg` with Source Link and embedded untracked sources so you can step straight into library code from your debugger.
+
+### 🗺️ Target framework matrix
+
+| TFM | Status | Notes |
+| --- | :-: | --- |
+| `net11.0` | ✅ | Primary target across all runtime packages; in-box `System.Threading.Channels` + `System.Diagnostics.DiagnosticSource`. |
+| `net10.0` | ✅ | Primary LTS target across all runtime packages. |
+| `net481` | ✅ | Windows desktop (`Execution`, `DependencyInjection`, `Hosting`, `Threading`, `Unmanaged`, `COM`); `System.Threading.Channels` + `System.Diagnostics.DiagnosticSource` via NuGet + `IsExternalInit` polyfill where needed. |
+| `net48` | ✅ | Same as above. |
+| `net472` | ✅ | Same as above. |
+
+- `AdaskoTheBeAsT.Interop.Execution.AspNetCore` targets `net11.0` and `net10.0` (`Microsoft.AspNetCore.App`).
+- `AdaskoTheBeAsT.Interop.Unmanaged.Generators` ships as a `netstandard2.0` development-only Roslyn analyzer under `analyzers/dotnet/cs/` (zero runtime deployment).
+- **Removed in 3.0.0:** `net8.0` and `net9.0` ([2.x to 3.0.0 migration guide](docs/migration-3.0.0.md)).
+- **Removed in 2.0.0:** `net462`, `net47`, and `net471` ([1.0.x to 2.0.0 migration guide](docs/migration-2.0.0.md)).
+
+CI enables `TreatWarningsAsErrors=true`, `ContinuousIntegrationBuild=true`, and `Deterministic=true`.
+
+---
+
+## Execution Family (`6.0.0`)
+
+### 👋 Hello, interop friend
 
 Interop code is fun, right up until it *isn't*. You know the signs:
 
@@ -87,104 +128,7 @@ Interop code is fun, right up until it *isn't*. You know the signs:
 
 And now it is. ✨
 
----
-
-## Changelog
-
-### 3.0.0
-
-The version in [`Directory.Build.props`](Directory.Build.props) is **3.0.0**
-across all four packages. This release upgrades the repository to **.NET 11**
-(`11.0.100`) and **C# 14**, moves the multi-targeted matrix to **`net11.0`,
-`net10.0`, `net481`, `net48`, and `net472`** (removing `net8.0` and `net9.0`),
-introduces **`AdaskoTheBeAsT.Interop.Execution.AspNetCore`** (`net11.0;net10.0`),
-and adds contextual session lifecycle metadata, delegate session factories,
-`IExecutionDispatcher<TSession>` DI forwarding, validated `IServiceProvider`
-options, typed admission-rejection exceptions, dedicated worker-thread stack
-sizing and scopes, execution deadline extensions, and Hosting `IHealthCheck`
-support:
-
-- **Contextual session lifecycle & `DelegateExecutionSessionFactory<TSession>`:**
-  `SessionLifecycleContext`, `SessionRecycleReason`,
-  `ContextualExecutionSessionFactory<TSession>`, and
-  `DelegateExecutionSessionFactory<TSession>` pass a stable `WorkerIndex`
-  (`0..WorkerCount - 1`), `WorkerCount`, `WorkerName`, `ManagedThreadId`,
-  `PreviousRecycleReason`, and matching `SessionGeneration` values to both
-  `CreateSession` and `DisposeSession`, with single-lambda DI and Hosting
-  registration overloads.
-- **Ergonomic DI & Hosting registration:** `AddExecutionWorker<TSession>` and
-  `AddExecutionWorkerPool<TSession>` automatically forward
-  `IExecutionDispatcher<TSession>` via `TryAddSingleton`, add
-  `Action<IServiceProvider, ...>` and worker-indexed overloads (mirrored on
-  `AddExecutionWorkerHostedService<TSession>` and
-  `AddExecutionWorkerPoolHostedService<TSession>`), and validate options on
-  startup via `IValidateOptions<T>` + `.ValidateOnStart()`.
-- **Worker-thread lifecycle & `MaxStackSize`:** optional caller-side
-  `BeforeThreadStart` plus dedicated-thread `MaxStackSize`,
-  `OnWorkerThreadStart`, and worker-lifetime `CreateWorkerThreadScope`
-  (`IDisposable` disposed on the same worker thread strictly after final
-  `DisposeSession()`).
-- **Typed `ExecutionAdmissionRejectedException` & execution deadlines:**
-  bounded `QueueCapacity` saturation throws
-  `ExecutionAdmissionRejectedException : InvalidOperationException` carrying
-  `WorkerName` and `QueueCapacity`, while `ExecutionDispatcherExtensions` bounds
-  startup, queueing, and execution waits with `TimeSpan timeout`.
-- **Hosting health checks & `Execution.AspNetCore` integration:** extended
-  `ExecutionWorkerSnapshot` / `ExecutionWorkerPoolSnapshot` readiness fields,
-  built-in `IHealthCheck` registrations in `Execution.Hosting`, and a new
-  `AdaskoTheBeAsT.Interop.Execution.AspNetCore` companion package (`net11.0;net10.0`)
-  providing `WithExecutionExceptionHandling`, `AddExecutionExceptionHandler`,
-  AOT-safe source-generated diagnostics DTOs (`MapExecutionWorkerDiagnostics`,
-  `MapExecutionWorkerPoolDiagnostics`), and `MapExecutionHealthProbes`.
-- **Target framework & dependency updates:** added `net11.0`, removed `net8.0`
-  and `net9.0`, updated `net11.0` and `.NET Framework` package ranges to
-  `[11.0.0, 12.0.0)` and `net10.0` `Microsoft.Extensions.*` ranges to
-  `[10.0.15, 11.0.0)`, and updated SDK (`11.0.100`), analyzer, and `xunit.v3`
-  (`4.0.3`) packages.
-
-See the [2.x to 3.0.0 migration guide](docs/migration-3.0.0.md) and the
-[full changelog](CHANGELOG.md) for release history.
-
----
-
-## Why upgrade to 2.0.0?
-
-**2.0.0 makes worker execution and shutdown more reliable and raises the minimum
-.NET Framework version to 4.7.2.** Dropping
-`net462`, `net47`, and `net471` is a breaking change and the reason for the major
-version. Existing integration APIs remain available on supported targets.
-The comparison below is against the tagged **1.0.0** release.
-
-| If your application... | What could go wrong in 1.0.0 | What 2.0.0 improves |
-| --- | --- | --- |
-| Uses `ExecuteValueAsync` under load | A caller could return a pooled source while the worker still used it; delegate failures bypassed worker recovery. | Completion is the worker's last access to the item. Task and ValueTask requests share failure, cancellation, recycling, and outcome reporting. |
-| Recycles native sessions | A request could report success before required teardown finished. | Awaiting the request includes recycle teardown. Cleanup failures become observable instead of looking like successful work. |
-| Submits work before initialization finishes | An async submission could block its calling thread on session creation. | Submissions enqueue without waiting for creation and retain per-worker FIFO order. Startup failures settle the returned requests. |
-| Shuts down from several places | A repeated or reentrant disposal could make an external caller think teardown was already complete. | Every external `DisposeAsync()` joins actual teardown, even after a synchronous disposal timeout. |
-| Receives bursts of work | Admission was unbounded. | Opt into `QueueCapacity` to limit waiting requests and reject excess work explicitly, including during startup. |
-| Needs a shutdown policy | Pending-work handling was not an explicit choice. | Choose `Drain` or `CancelPending`. Hosted shutdown also observes the host's cancellation deadline without canceling cleanup. |
-| Relies on faults and tracing | Fault handlers ran on the owning thread before `Fault` was published; listener errors could disrupt execution. | Fault state is latched before off-thread notification. Listener exceptions are contained, and spans use the submitting request's activity context. |
-| Reuses options or custom pool schedulers | Later option mutations could alter live behavior; a scheduler could select a foreign concrete worker. | Workers snapshot configuration, pools reject non-members, and partial pool construction rolls back earlier workers. |
-
-**What is not new:** pooled `ExecuteValueAsync`, DI/Hosting,
-session recycling, schedulers, snapshots, and scoped diagnostics already shipped
-in 1.0.0. This is a correctness and lifecycle upgrade, not a claim of faster
-native execution or a new benchmark result.
-
-**Before upgrading:** applications targeting .NET Framework 4.6.2, 4.7, or 4.7.1
-must retarget to 4.7.2 or later, or remain on 1.0.0. Modern .NET 8, 9, and 10
-targets are unchanged.
-
-On supported targets, existing public signatures are retained. The new options
-default to unlimited admission (`QueueCapacity = 0`) and `Drain`; applications
-receive the fixes without opting into queue limits. Completion timing, event
-ordering, and option validation do change, so review the
-[1.0.x to 2.0.0 migration guide](docs/migration-2.0.0.md) before upgrading.
-See the [changelog](CHANGELOG.md) for release details.
-
----
-
-## ✨ Why you'll love this
+### ✨ Highlights
 
 - **Pooled ValueTask path.** `ExecuteValueAsync` reuses `IValueTaskSource<T>` work items on every supported TFM, including `net472`, avoiding a per-request source/Task allocation when a pooled item is available. This is not a guarantee of zero total allocations. ([Completion contract](docs/adr/0010-worker-completion-and-lifecycle.md))
 - **DI + Hosting.** Use `AddExecutionWorker<TSession>()` for plain DI, or `AddExecutionWorkerHostedService<TSession>()` to register both the worker and its hosted lifecycle.
@@ -194,12 +138,9 @@ See the [changelog](CHANGELOG.md) for release details.
 - ♻️ **Real session recycling.** After N operations, after a failure, or both — your call.
 - 🛡️ **Terminal-once faulting.** When a worker goes bad, it says so *once*, loudly, via `WorkerFaulted` — no silent-dead-thread surprises.
 - ⏱️ **Built-in execution deadlines & health checks.** Bound caller waits with `TimeSpan` extensions on `IExecutionDispatcher<TSession>` and wire readiness/degradation checks straight into `AddHealthChecks()`.
-- **5 target frameworks.** `net11.0`, `net10.0`, `net481`, `net48`, `net472`. .NET Framework 4.7.2 is the desktop minimum and .NET 10 is the modern .NET minimum in 3.0.0.
 - ✏️ **Source Link + snupkg.** Step into the library from your debugger without guessing.
 
----
-
-## 📦 Packages
+### 📦 Execution packages
 
 | Package | What it gives you |
 | --- | --- |
@@ -208,45 +149,9 @@ See the [changelog](CHANGELOG.md) for release details.
 | [`AdaskoTheBeAsT.Interop.Execution.Hosting`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.Hosting/) | 🏗️ `Microsoft.Extensions.Hosting` & `HealthChecks` integration: `IHostedService` wrappers and `IHealthCheck` registrations driving worker / pool lifetime and readiness from the generic host. |
 | [`AdaskoTheBeAsT.Interop.Execution.AspNetCore`](https://www.nuget.org/packages/AdaskoTheBeAsT.Interop.Execution.AspNetCore/) | 🌐 ASP.NET Core Minimal API & `ProblemDetails` integration (`net11.0;net10.0`): `WithExecutionExceptionHandling`, `AddExecutionExceptionHandler`, AOT-safe source-generated diagnostics DTOs (`MapExecutionWorkerDiagnostics`, `MapExecutionWorkerPoolDiagnostics`), and `MapExecutionHealthProbes`. |
 
-### ⬇️ Install
-
-```powershell
-dotnet add package AdaskoTheBeAsT.Interop.Execution
-dotnet add package AdaskoTheBeAsT.Interop.Execution.DependencyInjection
-dotnet add package AdaskoTheBeAsT.Interop.Execution.Hosting
-dotnet add package AdaskoTheBeAsT.Interop.Execution.AspNetCore
-```
-
-Symbols ship as `.snupkg` with Source Link and embedded untracked sources. Step in. Look around. It's fine.
-
 ---
 
-## 🗺️ Target framework matrix
-
-| TFM | Status | Notes |
-| --- | :-: | --- |
-| `net11.0` | ✅ | Primary target across all 4 packages; in-box `System.Threading.Channels` + `System.Diagnostics.DiagnosticSource`. |
-| `net10.0` | ✅ | Primary LTS target across all 4 packages. |
-| `net481` | ✅ | Windows desktop (`Execution`, `DependencyInjection`, `Hosting`); `System.Threading.Channels` + `System.Diagnostics.DiagnosticSource` via NuGet + `IsExternalInit` polyfill. |
-| `net48` | ✅ | Same as above. |
-| `net472` | ✅ | Same as above. |
-
-The five-target matrix applies to `Execution`, `Execution.DependencyInjection`,
-and `Execution.Hosting`, while `Execution.AspNetCore` targets `net11.0` and
-`net10.0` (`Microsoft.AspNetCore.App`).
-**Removed in 3.0.0:** `net8.0` (.NET 8) and `net9.0` (.NET 9); see the
-[2.x to 3.0.0 migration guide](docs/migration-3.0.0.md).
-**Removed in 2.0.0:** `net462` (.NET Framework 4.6.2), `net47` (4.7), and
-`net471` (4.7.1); see the [1.0.x to 2.0.0 migration guide](docs/migration-2.0.0.md).
-
-CI enables `TreatWarningsAsErrors=true`, `ContinuousIntegrationBuild=true`, and
-`Deterministic=true`. The four multi-targeted test projects target this same
-five-TFM matrix, while `Execution.AspNetCore.Test` targets `net11.0` and
-`net10.0`.
-
----
-
-## 💡 The core idea
+### 💡 The core idea
 
 Instead of every interop-heavy engine reinventing:
 
@@ -286,130 +191,7 @@ That's it. The rest is the library's problem now.
 
 ---
 
-## 📚 Main types
-
-### ⚙️ `ExecutionWorker<TSession>`
-
-A single dedicated background thread that owns one `TSession`. Submitted work runs sequentially in FIFO order. Implements `IDisposable` *and* `IAsyncDisposable`.
-
-Owns 👇
-
-- a multi-writer / single-reader `Channel` of work items
-- one dedicated background `Thread` (optionally STA on Windows)
-- startup / shutdown lifecycle (`InitializeAsync(CancellationToken)` + sync `Initialize`)
-- configurable draining or cancellation of pending items on shutdown
-- session reuse + session recycle after failure or after N operations
-- observability via `Name`, `IsFaulted`, `Fault`, `QueueDepth`, `WorkerFaulted`, and the uniform `GetSnapshot()`
-
-### ⚙️⚙️⚙️⚙️ `ExecutionWorkerPool<TSession>`
-
-Fan-out pool of `ExecutionWorker<TSession>` instances. Each pool worker owns a private session and a private queue; a pluggable `IWorkerScheduler<TSession>` picks which worker receives each submission.
-
-Owns 👇
-
-- multiple `ExecutionWorker<TSession>` instances
-- pluggable work distribution (see [Scheduling](#-scheduling) below)
-- one session per worker (ideal for isolated native DLL sets)
-- separate worker-owned sessions (process-global native state still needs adapter-level isolation)
-- parallel initialization and parallel disposal
-- aggregate observability (`QueueDepth`, `IsAnyFaulted`, `WorkerFaults`, forwarded `WorkerFaulted`, and per-worker snapshots via `GetSnapshot().Workers`)
-
-### 🏭 `IExecutionSessionFactory<TSession>`, `IContextualExecutionSessionFactory<TSession>`, and `DelegateExecutionSessionFactory<TSession>`
-
-```csharp
-public interface IExecutionSessionFactory<TSession>
-    where TSession : class
-{
-    TSession CreateSession(CancellationToken cancellationToken);
-    void DisposeSession(TSession session);
-}
-```
-
-Creates the thread-affine session (loading native libs, initialising modules) and disposes / unloads it. Both methods run on the dedicated worker thread.
-
-Need the stable worker slot (`0..WorkerCount - 1`), pool size, session generation (`0, 1, 2, ...`), or previous recycle reason (`MaxOperationsReached` / `OperationFaulted`)? Implement `IContextualExecutionSessionFactory<TSession>` (or subclass `ContextualExecutionSessionFactory<TSession>`): `CreateSession` and `DisposeSession` receive the same `SessionLifecycleContext.SessionGeneration` for a given session lifetime.
-
-Don't want to write a custom factory class just to invoke a constructor and `Dispose()`? Use `DelegateExecutionSessionFactory<TSession>` (or the inline delegate overloads in DI and Hosting):
-
-```csharp
-var factory = new DelegateExecutionSessionFactory<NativeSession>(
-    (context, ct) => new NativeSession(context.WorkerIndex));
-// Automatically checks ct.ThrowIfCancellationRequested() and calls (session as IDisposable)?.Dispose().
-```
-
-### 🎛️ `ExecutionWorkerOptions`
-
-`Name`, `UseStaThread`, `MaxStackSize` (`0` = runtime default, `> 0` = dedicated thread stack reservation in bytes), `MaxOperationsPerSession` (`0` = unlimited), `DisposeTimeout` (default `Timeout.InfiniteTimeSpan`), `Diagnostics` (scoped `ExecutionDiagnostics` instance — defaults to a process-wide `Shared` singleton), `BeforeThreadStart` (optional callback invoked synchronously on the caller before creating and starting the worker thread), `OnWorkerThreadStart` (invoked once on the dedicated worker thread after `ApartmentState` is set and before initial `CreateSession`), and `CreateWorkerThreadScope` (`Func<IDisposable?>?` invoked once on the dedicated worker thread before initial `CreateSession`, surviving session recyclings, and disposed on that exact worker thread strictly after the final `DisposeSession()`). Parameterless ctor + positional ctor + public setters + public `Validate()` so it binds cleanly via `IOptions<T>`.
-
-`QueueCapacity` limits requests waiting for startup or execution (`0` = unlimited).
-`ShutdownMode` selects `Drain` (default) or `CancelPending`. Options are validated
-and copied when the worker is constructed; later mutations do not reconfigure it.
-
-### 🎛️ `ExecutionWorkerPoolOptions`
-
-`WorkerCount`, `Name`, `UseStaThread`, `MaxStackSize`, `MaxOperationsPerSession`, `DisposeTimeout`, `SchedulingStrategy` (default `LeastQueued`), `Diagnostics`, `BeforeThreadStart` (invoked synchronously once per pool startup attempt before any worker thread is created), `OnWorkerThreadStart` (`Action<int>?` receiving `workerIndex`), and `CreateWorkerThreadScope` (`Func<int, IDisposable?>?` receiving `workerIndex`). Same binding and `Validate()` story.
-
-`QueueCapacity` and `ShutdownMode` apply to each worker. Pool options are also
-copied at construction. Capacity is per worker, not a shared pool-wide limit.
-
-### 🎛️ `ExecutionRequestOptions`
-
-Per-call knob: `RecycleSessionOnFailure` (default `false`).
-
----
-
-## 🪟 STA behavior
-
-If `UseStaThread: true` is set:
-
-- ✅ On Windows, the worker thread is configured as `STA` via `SetApartmentState(ApartmentState.STA)` (guarded by `OperatingSystem.IsWindows()` on `net5+` and `PlatformID.Win32NT` on older TFMs).
-- 🤷 On non-Windows, the flag is silently ignored.
-
-That makes the option safe for cross-platform callers that want "STA when possible" behaviour.
-
-The worker does **not** run a COM or UI message pump. STA alone is insufficient
-for components that require one. Separate worker sessions also do not isolate
-process-global native state; the adapter must supply any required process-wide
-serialization or process isolation.
-
-## Startup, admission, cancellation, and shutdown
-
-- Submit **synchronous** delegates only. An async lambda can escape the owning
-  thread and outlive its session. Do not synchronously wait for nested work on
-  the same worker.
-- Async submissions return without waiting for initial session creation. Work
-  is queued in FIFO order on each worker, including during startup.
-- `InitializeAsync(token)` cancels only that caller's wait. Shared startup
-  continues for other callers. Disposing the worker separately requests
-  cancellation of initial session creation.
-- A full `QueueCapacity` faults the submission with
-  `ExecutionAdmissionRejectedException` (which derives from
-  `InvalidOperationException` and exposes `WorkerName` and `QueueCapacity`);
-  it does not block or silently drop work. The executing request is excluded
-  from the limit. A pool does not retry another worker after capacity rejection.
-- A request canceled before execution is skipped when dequeued. Once running,
-  its delegate must observe its own token. Neither request cancellation nor
-  shutdown forcibly interrupts managed or native code.
-- `Drain` completes queued work on an available session. `CancelPending` skips
-  requests not yet started. Both let running delegates finish before teardown.
-  If initial creation is canceled or fails, queued requests cannot run and are
-  completed with cancellation or failure.
-- Every external `DisposeAsync()` joins the same actual teardown. A call from
-  the owning worker only requests shutdown, avoiding a self-deadlock.
-  Synchronous `Dispose()` can abandon its wait at `DisposeTimeout`; cleanup
-  continues and a later `DisposeAsync()` still joins it.
-- Hosted `StopAsync(token)` uses the host deadline to bound its wait, not the
-  cleanup itself. If the token fires before teardown completes, awaiting
-  `StopAsync` throws `OperationCanceledException`. Container disposal may still
-  wait for a blocked native call.
-
-Hard deadlines and recovery from a hung native call require a separate process.
-See [ADR-0010](docs/adr/0010-worker-completion-and-lifecycle.md) for the ownership
-and compatibility decisions.
-
----
-
-## 🚀 Quick example
+### 🚀 Quick example
 
 This complete console example uses top-level statements on modern .NET. The
 session is a stub; replace `Render` and the factory cleanup with your native API.
@@ -462,7 +244,7 @@ public sealed class NativeSessionFactory : IExecutionSessionFactory<NativeSessio
 }
 ```
 
-### Pooled `ValueTask` hot path
+#### Pooled `ValueTask` hot path
 
 Both the `IExecutionWorker<TSession>` and `IExecutionWorkerPool<TSession>`
 interfaces and the concrete `ExecutionWorker<TSession>` and
@@ -492,7 +274,7 @@ completion ownership and the same recovery behavior as the Task path.
 See [ADR-0010](docs/adr/0010-worker-completion-and-lifecycle.md), which supersedes
 the lifecycle design in [ADR-0007](docs/adr/0007-zero-alloc-value-task-source.md).
 
-### Execution deadlines (`TimeSpan timeout`)
+#### Execution deadlines (`TimeSpan timeout`)
 
 `ExecutionDispatcherExtensions` provides `ExecuteAsync` and `ExecuteValueAsync`
 extension overloads with a `TimeSpan timeout` on `IExecutionDispatcher<TSession>`:
@@ -517,7 +299,7 @@ until the native call completes.
 
 ---
 
-## 🏭🏭🏭🏭 Pool: multiple workers
+### 🏭 Pool: multiple workers
 
 If one worker is not enough, use `ExecutionWorkerPool<TSession>`. Great fit when:
 
@@ -545,9 +327,7 @@ var result = await pool.ExecuteAsync(
 
 > 💡 **Tip:** need every worker to share the exact same factory? There's a single-factory constructor overload too: `new ExecutionWorkerPool<T>(factory, options)`. Nice and tidy for stateless factories. ([ADR-0008](docs/adr/0008-uniform-snapshot-surface.md))
 
----
-
-## 🚦 Scheduling
+#### 🚦 Scheduling
 
 The pool ships with two built-in schedulers and a public `IWorkerScheduler<TSession>` seam if you need something bespoke.
 
@@ -574,27 +354,145 @@ await using var pool = new ExecutionWorkerPool<NativeSession>(
 
 Rationale, trade-offs, and the faulted-worker contract are captured in [ADR-0002](docs/adr/0002-pluggable-worker-scheduler.md).
 
----
+#### 🤔 When to use single worker vs. pool
 
-## 🤔 When to use what
-
-### 1️⃣ Choose `ExecutionWorker<TSession>` when
-
-- 🔒 the native engine is effectively process-global
-- 🥵 the library is known to be thread-sensitive
-- ⛔ you want strict serialised access to one engine instance
-- 👑 you want exactly one owner thread
-
-### 4️⃣ Choose `ExecutionWorkerPool<TSession>` when
-
-- 👤👤👤👤 you have isolated native copies per worker
-- 🏎️🏎️ the library can run in parallel across separate worker-owned sessions
-- 🚀 you want better throughput
-- 🔧 you want one worker to recycle independently from the others
+- **Choose `ExecutionWorker<TSession>` when:**
+  - 🔒 the native engine is effectively process-global
+  - 🥵 the library is known to be thread-sensitive
+  - ⛔ you want strict serialised access to one engine instance
+  - 👑 you want exactly one owner thread
+- **Choose `ExecutionWorkerPool<TSession>` when:**
+  - 👤 you have isolated native copies per worker
+  - 🏎️ the library can run in parallel across separate worker-owned sessions
+  - 🚀 you want higher throughput
+  - 🔧 you want one worker to recycle independently from the others
 
 ---
 
-## ♻️ Session recycle story
+### 📚 Main types & options
+
+#### ⚙️ `ExecutionWorker<TSession>`
+
+A single dedicated background thread that owns one `TSession`. Submitted work runs sequentially in FIFO order. Implements `IDisposable` *and* `IAsyncDisposable`.
+
+Owns 👇
+
+- a multi-writer / single-reader `Channel` of work items
+- one dedicated background `Thread` (optionally STA on Windows)
+- startup / shutdown lifecycle (`InitializeAsync(CancellationToken)` + sync `Initialize`)
+- configurable draining or cancellation of pending items on shutdown
+- session reuse + session recycle after failure or after N operations
+- observability via `Name`, `IsFaulted`, `Fault`, `QueueDepth`, `WorkerFaulted`, and the uniform `GetSnapshot()`
+
+#### ⚙️⚙️⚙️⚙️ `ExecutionWorkerPool<TSession>`
+
+Fan-out pool of `ExecutionWorker<TSession>` instances. Each pool worker owns a private session and a private queue; a pluggable `IWorkerScheduler<TSession>` picks which worker receives each submission.
+
+Owns 👇
+
+- multiple `ExecutionWorker<TSession>` instances
+- pluggable work distribution (see [Scheduling](#-scheduling))
+- one session per worker (ideal for isolated native DLL sets)
+- separate worker-owned sessions (process-global native state still needs adapter-level isolation)
+- parallel initialization and parallel disposal
+- aggregate observability (`QueueDepth`, `IsAnyFaulted`, `WorkerFaults`, forwarded `WorkerFaulted`, and per-worker snapshots via `GetSnapshot().Workers`)
+
+#### 🏭 `IExecutionSessionFactory<TSession>`, `IContextualExecutionSessionFactory<TSession>`, and `DelegateExecutionSessionFactory<TSession>`
+
+```csharp
+public interface IExecutionSessionFactory<TSession>
+    where TSession : class
+{
+    TSession CreateSession(CancellationToken cancellationToken);
+    void DisposeSession(TSession session);
+}
+```
+
+Creates the thread-affine session (loading native libs, initialising modules) and disposes / unloads it. Both methods run on the dedicated worker thread.
+
+Need the stable worker slot (`0..WorkerCount - 1`), pool size, session generation (`0, 1, 2, ...`), or previous recycle reason (`MaxOperationsReached` / `OperationFaulted`)? Implement `IContextualExecutionSessionFactory<TSession>` (or subclass `ContextualExecutionSessionFactory<TSession>`): `CreateSession` and `DisposeSession` receive the same `SessionLifecycleContext.SessionGeneration` for a given session lifetime.
+
+Don't want to write a custom factory class just to invoke a constructor and `Dispose()`? Use `DelegateExecutionSessionFactory<TSession>` (or the inline delegate overloads in DI and Hosting):
+
+```csharp
+var factory = new DelegateExecutionSessionFactory<NativeSession>(
+    (context, ct) => new NativeSession(context.WorkerIndex));
+// Automatically checks ct.ThrowIfCancellationRequested() and calls (session as IDisposable)?.Dispose().
+```
+
+#### 🎛️ `ExecutionWorkerOptions`
+
+`Name`, `UseStaThread`, `MaxStackSize` (`0` = runtime default, `> 0` = dedicated thread stack reservation in bytes), `MaxOperationsPerSession` (`0` = unlimited), `DisposeTimeout` (default `Timeout.InfiniteTimeSpan`), `Diagnostics` (scoped `ExecutionDiagnostics` instance — defaults to a process-wide `Shared` singleton), `BeforeThreadStart` (optional callback invoked synchronously on the caller before creating and starting the worker thread), `OnWorkerThreadStart` (invoked once on the dedicated worker thread after `ApartmentState` is set and before initial `CreateSession`), and `CreateWorkerThreadScope` (`Func<IDisposable?>?` invoked once on the dedicated worker thread before initial `CreateSession`, surviving session recyclings, and disposed on that exact worker thread strictly after the final `DisposeSession()`). Parameterless ctor + positional ctor + public setters + public `Validate()` so it binds cleanly via `IOptions<T>`.
+
+`QueueCapacity` limits requests waiting for startup or execution (`0` = unlimited).
+`ShutdownMode` selects `Drain` (default) or `CancelPending`. Options are validated
+and copied when the worker is constructed; later mutations do not reconfigure it.
+
+#### 🎛️ `ExecutionWorkerPoolOptions`
+
+`WorkerCount`, `Name`, `UseStaThread`, `MaxStackSize`, `MaxOperationsPerSession`, `DisposeTimeout`, `SchedulingStrategy` (default `LeastQueued`), `Diagnostics`, `BeforeThreadStart` (invoked synchronously once per pool startup attempt before any worker thread is created), `OnWorkerThreadStart` (`Action<int>?` receiving `workerIndex`), and `CreateWorkerThreadScope` (`Func<int, IDisposable?>?` receiving `workerIndex`). Same binding and `Validate()` story.
+
+`QueueCapacity` and `ShutdownMode` apply to each worker. Pool options are also
+copied at construction. Capacity is per worker, not a shared pool-wide limit.
+
+#### 🎛️ `ExecutionRequestOptions`
+
+Per-call knob: `RecycleSessionOnFailure` (default `false`).
+
+---
+
+### ⚙️ Execution semantics
+
+#### 🪟 STA behavior
+
+If `UseStaThread: true` is set:
+
+- ✅ On Windows, the worker thread is configured as `STA` via `SetApartmentState(ApartmentState.STA)` (guarded by `OperatingSystem.IsWindows()` on `net5+` and `PlatformID.Win32NT` on older TFMs).
+- 🤷 On non-Windows, the flag is silently ignored.
+
+That makes the option safe for cross-platform callers that want "STA when possible" behaviour.
+
+The worker does **not** run a COM or UI message pump. STA alone is insufficient
+for components that require one. Separate worker sessions also do not isolate
+process-global native state; the adapter must supply any required process-wide
+serialization or process isolation.
+
+#### Startup, admission, cancellation, and shutdown
+
+- Submit **synchronous** delegates only. An async lambda can escape the owning
+  thread and outlive its session. Do not synchronously wait for nested work on
+  the same worker.
+- Async submissions return without waiting for initial session creation. Work
+  is queued in FIFO order on each worker, including during startup.
+- `InitializeAsync(token)` cancels only that caller's wait. Shared startup
+  continues for other callers. Disposing the worker separately requests
+  cancellation of initial session creation.
+- A full `QueueCapacity` faults the submission with
+  `ExecutionAdmissionRejectedException` (which derives from
+  `InvalidOperationException` and exposes `WorkerName` and `QueueCapacity`);
+  it does not block or silently drop work. The executing request is excluded
+  from the limit. A pool does not retry another worker after capacity rejection.
+- A request canceled before execution is skipped when dequeued. Once running,
+  its delegate must observe its own token. Neither request cancellation nor
+  shutdown forcibly interrupts managed or native code.
+- `Drain` completes queued work on an available session. `CancelPending` skips
+  requests not yet started. Both let running delegates finish before teardown.
+  If initial creation is canceled or fails, queued requests cannot run and are
+  completed with cancellation or failure.
+- Every external `DisposeAsync()` joins the same actual teardown. A call from
+  the owning worker only requests shutdown, avoiding a self-deadlock.
+  Synchronous `Dispose()` can abandon its wait at `DisposeTimeout`; cleanup
+  continues and a later `DisposeAsync()` still joins it.
+- Hosted `StopAsync(token)` uses the host deadline to bound its wait, not the
+  cleanup itself. If the token fires before teardown completes, awaiting
+  `StopAsync` throws `OperationCanceledException`. Container disposal may still
+  wait for a blocked native call.
+
+Hard deadlines and recovery from a hung native call require a separate process.
+See [ADR-0010](docs/adr/0010-worker-completion-and-lifecycle.md) for the ownership
+and compatibility decisions.
+
+#### ♻️ Session recycle story
 
 You can choose to recycle the session:
 
@@ -611,9 +509,32 @@ failed, its exception remains the request failure and `Fault` records the
 terminal teardown error. A canceled request does not count as a successful
 operation or trigger failure-based recycling.
 
+#### ⚠️ Faulting semantics
+
+`ExecutionWorker<TSession>` is **terminal-once**: a session creation or teardown
+failure latches `Fault` before `WorkerFaulted` is queued to the thread pool.
+Subscribers run off the owning thread; throwing subscribers are contained.
+Notification is asynchronous and may arrive after disposal completes. The first
+terminal exception wins, and the worker cannot be re-initialised.
+
+A delegate exception alone faults that request, optionally recycling its session.
+An `OperationCanceledException` is cancellation only when the request token was
+canceled; otherwise it is a failure for both Task and ValueTask calls. Future
+submissions rethrow a terminal fault synchronously unless disposal has already
+been requested, in which case they throw `ObjectDisposedException`.
+
+Disposal joins teardown without rethrowing terminal session errors. Inspect
+`Fault`, `IsFaulted`, or `WorkerFaulted` for those errors. Diagnostic-listener
+exceptions do not fail requests; execution spans use the submitting activity
+as their parent.
+
+Pool consumers observe the same contract aggregated: `IsAnyFaulted`, `WorkerFaults`, and a forwarded `WorkerFaulted` event carrying the originating worker name. 🔔
+
 ---
 
-## 🧩 DI integration
+### 🔌 Framework integrations
+
+#### 🧩 DI integration
 
 ```csharp
 using AdaskoTheBeAsT.Interop.Execution;
@@ -644,9 +565,7 @@ services.AddExecutionWorkerPool<NativeSession>(
 
 Both `AddExecutionWorker<TSession>` and `AddExecutionWorkerPool<TSession>` automatically forward `IExecutionDispatcher<TSession>` via `TryAddSingleton` and wire `IValidateOptions<T>` + `.ValidateOnStart()` so invalid option values fail fast at host startup. `AddExecutionWorkerPool<TSession>` resolves `IContextualExecutionSessionFactory<TSession>` when registered (falling back to `IExecutionSessionFactory<TSession>`), resolves an optional `IWorkerScheduler<TSession>`, and also offers worker-indexed (`(sp, workerIndex) => ...`) and inline-delegate (`(sp, ctx, ct) => ...`) overloads.
 
----
-
-## 🏗️ Generic host & health-check integration
+#### 🏗️ Generic host & health-check integration
 
 ```csharp
 using AdaskoTheBeAsT.Interop.Execution.Hosting;
@@ -678,9 +597,7 @@ Repeated stops join the same teardown, subject to each caller's token.
 `Unhealthy` before eager initialization completes, after disposal, or when all
 workers fault, and `Degraded` on partial worker loss or elevated queue depth).
 
----
-
-## 🌐 ASP.NET Core Minimal API integration
+#### 🌐 ASP.NET Core Minimal API integration
 
 ```csharp
 using AdaskoTheBeAsT.Interop.Execution.AspNetCore;
@@ -738,7 +655,7 @@ liveness) and `/readyz` (`"ready"`-tagged readiness) in a single call.
 
 ---
 
-## 🔭 Observability
+### 🔭 Observability
 
 Every worker emits to an `ActivitySource` and `Meter` named `AdaskoTheBeAsT.Interop.Execution` (customisable per worker via `ExecutionWorkerOptions.Diagnostics` — see [ADR-0009](docs/adr/0009-scoped-execution-diagnostics.md) for scoped emitters).
 
@@ -768,44 +685,312 @@ See [ADR-0003](docs/adr/0003-public-diagnostic-constants.md) for why the identif
 
 ---
 
-## ⚠️ Faulting semantics
+## Unmanaged Family (`6.0.0`)
 
-`ExecutionWorker<TSession>` is **terminal-once**: a session creation or teardown
-failure latches `Fault` before `WorkerFaulted` is queued to the thread pool.
-Subscribers run off the owning thread; throwing subscribers are contained.
-Notification is asynchronous and may arrive after disposal completes. The first
-terminal exception wins, and the worker cannot be re-initialised.
+`AdaskoTheBeAsT.Interop.Unmanaged` (paired with the optional development-only Roslyn source generator `AdaskoTheBeAsT.Interop.Unmanaged.Generators`) replaces static `[DllImport]` / `[LibraryImport]` and hand-rolled `NativeLibrary` boilerplate with compile-time, instance-bound native bindings, RID path discovery, per-worker DLL isolation, zero-allocation callback pooling, and execution guards across `.NET Framework 4.7.2–4.8.1` and `.NET 10/11`.
 
-A delegate exception alone faults that request, optionally recycling its session.
-An `OperationCanceledException` is cancellation only when the request token was
-canceled; otherwise it is a failure for both Task and ValueTask calls. Future
-submissions rethrow a terminal fault synchronously unless disposal has already
-been requested, in which case they throw `ObjectDisposedException`.
+### ⚡ Compile-time `[NativeApi]` bindings, path resolution & execution guards
 
-Disposal joins teardown without rethrowing terminal session errors. Inspect
-`Fault`, `IsFaulted`, or `WorkerFaulted` for those errors. Diagnostic-listener
-exceptions do not fail requests; execution spans use the submitting activity
-as their parent.
+Enable `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` when using `[NativeApi]` (on modern .NET the generator emits cached `delegate* unmanaged[...]` function pointers; on `.NET Framework` it emits cached `[UnmanagedFunctionPointer]` delegates from the same declaration):
 
-Pool consumers observe the same contract aggregated: `IsAnyFaulted`, `WorkerFaults`, and a forwarded `WorkerFaulted` event carrying the originating worker name. 🔔
+```csharp
+using System;
+using System.Runtime.InteropServices;
+using AdaskoTheBeAsT.Interop.Unmanaged;
+
+[NativeApi(CallingConvention.Cdecl)]
+internal sealed partial class EngineNativeApi
+{
+    [NativeExport("engine_init")]
+    public partial int Init([NativeUtf8] string configPath);
+
+    [NativeExport("engine_calculate", AlternateNames = ["ENGINE_CALCULATE"])]
+    public partial int Calculate(double input, out double output);
+
+    // Generates a `HasGetVersion` property and throws a descriptive EntryPointNotFoundException if called when absent.
+    [NativeExport("engine_get_version", Optional = true)]
+    public partial int GetVersion();
+}
+
+// 1. Resolve platform filename + RID-specific runtimes/<rid>/native path (with optional config override).
+string libraryPath = NativeLibraryPathResolver.Resolve(
+    "my_engine",
+    new NativeLibraryPathResolutionOptions
+    {
+        ConfiguredPath = Environment.GetEnvironmentVariable("MY_ENGINE_PATH"),
+    });
+
+// 2. Load and bind atomically (automatically unloads the library if export binding throws).
+//    For process-lifetime libraries that must never unload, wrap with ProcessPinnedLibrary<EngineNativeApi>.
+using var library = new UnmanagedLibrary(libraryPath);
+var api = new EngineNativeApi(library);
+
+// 3. Guard x87/SSE floating-point control words and suppress Win32 error dialogs with zero allocations.
+using (NativeExecutionGuard.EnterFrame())
+{
+    api.Init("/etc/my_engine.conf");
+    api.Calculate(42.0, out double result);
+    if (api.HasGetVersion)
+    {
+        int version = api.GetVersion();
+    }
+}
+```
+
+> **String marshaling scopes:** Annotate string parameters with `[NativeUtf8]`, `[NativeUtf16]`, or `[NativeAnsi]` (`CP_ACP`), or call `NativeUtf8Input`, `NativeAnsiScope`, `NativeByteString`, `ScopedBStr`, and `ScopedAnsiBStr` directly for stackalloc-with-pool-fallback zero-allocation marshaling.
+
+### 🪝 Reverse-interop callbacks without per-call heap allocations
+
+Pin managed delegates for the duration of native calls and reuse callback state across synchronous calls with `NativeCallbackStatePool<TState>` + `NativeCallbackExceptionBoundary` (never let managed exceptions cross a native stack frame):
+
+```csharp
+using var pin = UnmanagedLibrary.PinConcreteDelegate<ProgressCallback>(OnProgress);
+
+using (var lease = NativeCallbackStatePool<CallbackState>.RentLease(static s => s.Reset()))
+{
+    lease.State.Target = collector;
+    // Pass lease.State via NativeCallbackStateSlot<CallbackState> or a token from NativeCallbackTokenTable<CallbackState>,
+    // invoke the native entry point with pin.Ptr, then rethrow any captured managed error after native returns:
+    nativeRunWithProgress(pin.Ptr);
+    lease.State.Exceptions.ThrowIfFaulted();
+}
+
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+delegate void ProgressCallback(int percent);
+```
+
+### 🧩 Per-worker DLL isolation, PE patching & `win-x86` `LargeAddressAware` (Windows)
+
+When a legacy stateful native DLL (C/C++/Delphi/Fortran) stores mutable globals in `.data`/`.bss` or reads adjacent `.ini` files, stage an isolated copy per worker with `IsolatedLibrarySet` (which rewrites PE32/PE32+ import tables and stages companion files before `DllMain` runs):
+
+```csharp
+var options = new IsolatedLibrarySetOptions
+{
+    SourceDirectory = @"C:\Native\CalcEngine",
+    IsolationRootDirectory = @"C:\Temp\IsolatedWorkers",
+    WorkerIndex = workerIndex,
+    NamespaceId = "PoolA",
+    Generation = slotLease.Generation,
+    Modules =
+    [
+        new IsolatedModuleSpecification("runtime", "DFORRT.dll")
+        {
+            AlwaysRenameWithWorkerSuffix = true,
+            RewriteExportModuleName = true,
+        },
+        new IsolatedModuleSpecification("engine", "Engine.dll"),
+    ],
+};
+
+using var workerSet = IsolatedLibrarySet.Create(options);
+var api = new EngineNativeApi(workerSet["engine"]);
+```
+
+Need 4 GiB virtual address space on 64-bit Windows for a 32-bit `win-x86` host without running `editbin.exe`? Add `<EnableLargeAddressAwareAppHost>true</EnableLargeAddressAwareAppHost>` to your `.csproj`.
+
+See [`docs/unmanaged/generators.md`](docs/unmanaged/generators.md) for the `[NativeApi]` / `[NativeExport]` source generator guide (real-world ABI lessons grouped by **C/C++**, **Delphi/Pascal**, **VB6/PowerBASIC**, **Fortran**, and **Rust C-ABI**, plus `ATI0001`–`ATI0019`), [`docs/unmanaged/type-mapping-samples.md`](docs/unmanaged/type-mapping-samples.md) for copy-paste samples covering **every string encoding/direction** (UTF-8, UTF-16, Windows ANSI `CP_ACP`, ASCII, Latin-1, Delphi `ShortString`, Fortran `CHARACTER*N`, `ScopedBStr`, `ScopedAnsiBStr`, `ComVariantBuffer`, `SafeArrayMarshal`) and **every raw ABI type**, and [`docs/unmanaged/README.md`](docs/unmanaged/README.md) for the complete Unmanaged guide (`PeImageEditor`, `LoadedModuleMemory` IAT redirection, `UnmanagedScratchBuffer`, and `NativeCallbackShutdownCoordinator`).
 
 ---
 
-## 🔁 Migrating
+## Threading Family (`6.0.0`)
 
-- **From 2.x to 3.0.0:** see the [3.0.0 migration guide](docs/migration-3.0.0.md). Retarget any `net8.0` or `net9.0` projects to `net10.0` or `net11.0`; on `net11.0`, `net10.0`, `net481`, `net48`, and `net472`, existing `2.2.0` APIs remain source- and binary-compatible.
-- **From 1.0.x to 2.0.0:** see the [2.0.0 migration guide](docs/migration-2.0.0.md). It covers retargeting from `.NET Framework < 4.7.2`, before/after completion and fault ordering, option snapshots, `QueueCapacity`, and `ShutdownMode`.
+`AdaskoTheBeAsT.Interop.Threading` provides dedicated Windows STA schedulers, one-off STA execution, cooperative Win32 message pumping, thread-affinity and locale hygiene guards, cross-process named mutexes, and portable `Task`/`ValueTask` deadline timeouts.
+
+### 🧵 Reusable STA scheduler & cooperative message pumping (Windows)
+
+Reuse one `SingleThreadedApartmentTaskScheduler` per thread-affine COM component, and use `RunCooperativeAsync` + `StaYield` for long synchronous loops that must pump Windows messages and observe cancellation/timeouts:
+
+```csharp
+using System;
+using System.Globalization;
+using System.Threading;
+using AdaskoTheBeAsT.Interop.Threading;
+
+using var scheduler = new SingleThreadedApartmentTaskScheduler(
+    new SingleThreadedApartmentTaskSchedulerOptions
+    {
+        ThreadName = "LegacyCom-STA",
+        DefaultWorkItemTimeout = TimeSpan.FromSeconds(30),
+        MaximumPendingWorkItems = 100,
+        ThreadCulture = CultureInfo.InvariantCulture,
+        WindowsThreadLocaleId = 0x0409, // en-US for VB6 / OLEAUT32 / Delphi decimal formatting
+        ResetFloatingPointMaskAfterWorkItem = true,
+    });
+
+int total = await scheduler.RunCooperativeAsync(
+    (staYield, ct) =>
+    {
+        int sum = 0;
+        for (int i = 0; i < 10_000; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            sum += i;
+            staYield.Occasionally(); // Bounded Win32 message pump
+        }
+
+        return sum;
+    },
+    TimeSpan.FromSeconds(5),
+    CancellationToken.None);
+
+await scheduler.ShutdownAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+```
+
+### 🧭 One-off STA execution, thread affinity & locale scopes
+
+```csharp
+// Isolated STA operation with timeout (or synchronous SingleThreadedApartmentTask.Run(...) inside a mutex)
+var apartment = await SingleThreadedApartmentTask.RunWithTimeoutAsync(
+    TimeSpan.FromSeconds(5),
+    () => Thread.CurrentThread.GetApartmentState(),
+    CancellationToken.None);
+
+// Standalone guards on external STA worker threads (e.g. inside ExecutionWorkerPool<TSession>)
+var affinity = ThreadAffinity.Capture();
+affinity.ThrowIfWrongThread(ownerName: "CalculatorSession");
+
+using var comLease = StaApartment.EnterScope(initializeOle: true);
+using var locale = ThreadCultureScope.Enter(
+    CultureInfo.InvariantCulture,
+    CultureInfo.InvariantCulture,
+    windowsThreadLocaleId: 0x0409);
+```
+
+### 🔒 Named cross-process mutexes & ⏳ portable task deadlines
+
+```csharp
+// Windows cross-process serialization with explicit session scope and abandonment failure
+string data = MutexHelper.RunInMutex(
+    "MyApp.SharedState",
+    new MutexExecutionOptions { Timeout = TimeSpan.FromSeconds(2) },
+    () => File.ReadAllText("shared-state.json"),
+    CancellationToken.None);
+
+// Portable (Windows / Linux / macOS) cooperative linked-deadline timeout on Task and ValueTask
+int computed = await TaskExtension.TimeoutAfterAsync(
+    async linkedToken =>
+    {
+        await Task.Delay(100, linkedToken);
+        return 42;
+    },
+    TimeSpan.FromSeconds(2),
+    CancellationToken.None);
+```
+
+> **Two rules:** Pass **synchronous delegates only** to STA and mutex APIs (async lambdas break STA/mutex affinity across awaits), and remember that timeouts bound the caller's wait rather than forcibly terminating blocked native code.
+
+See [`docs/threading/README.md`](docs/threading/README.md) for all scheduler options, DI registration, diagnostics, and COM integration patterns.
 
 ---
 
-## 🧪 Build and test
+## COM Family (`6.0.0`)
+
+`AdaskoTheBeAsT.Interop.COM` runs registration-free COM servers from a DLL + `.manifest` without `regsvr32` or global registry state, supports isolated multi-coclass worker scopes and lazy STA reuse, and automatically falls back on headless **Windows Nano Server 2025** containers where Side-by-Side (`sxs.dll`) and `win32u.dll` are absent.
+
+### 🏢 Registration-free COM activation (no `regsvr32`)
+
+```csharp
+using System;
+using System.IO;
+using AdaskoTheBeAsT.Interop.COM;
+
+IComExecutor executor = new ComExecutor(); // Thread-safe; register as singleton in DI
+string dll = Path.Combine(AppContext.BaseDirectory, "NativeCOM.dll");
+string manifest = Path.Combine(AppContext.BaseDirectory, "NativeCOM.manifest");
+
+var creation = executor.Create(dll, manifest, () => new NativeCOM.StringConcatenatorClass());
+if (!creation.Success)
+{
+    throw new InvalidOperationException("COM activation failed.", creation.Exception);
+}
+
+using var handle = creation.Value!;
+Console.WriteLine(handle.ComObject!.ConcatStrings("Hello, ", "COM!"));
+```
+
+### 🔄 Multi-coclass worker scopes, manifest rewriting & `ScopedComInstance<T>`
+
+For stateful COM servers running inside parallel STA worker pools (such as `ExecutionWorkerPool<TSession>`):
+
+```csharp
+// 1. Rewrite staged worker manifest safely (renames DLL, strips licensee PII, idempotent atomic write)
+ComManifestRewriter
+    .FromFile(templateManifestPath)
+    .WithAssemblyIdentityName("SampleEngine.Worker00")
+    .RenameFile("SampleEngine.dll", "SampleEngine_00.dll")
+    .StripDescriptions()
+    .SaveIfChanged(workerManifestPath);
+
+// 2. Activate a persistent scope, instantiate via DllGetClassObject, and unload cleanly on recycle
+var options = new ComActivationOptions
+{
+    ForceInProcessFallback = true,
+    PreloadModules = true,
+    UnloadModulesOnDeactivate = true,
+    PumpPendingMessages = false,
+};
+
+// 3. Optionally wrap activation + coclass creation in ScopedComInstance<T> on the owning STA thread
+//    (reuse: true retains one instance across calls; reuse: false creates/disposes per Acquire() lease).
+using var owner = new ScopedComInstance<ISampleEngine>(
+    reuse: true,
+    activate: () =>
+    {
+        var act = executor.Activate(workerDllPath, workerManifestPath, options);
+        return act.Success ? act.Value! : throw act.Exception!;
+    },
+    create: scope =>
+    {
+        var created = scope.CreateInstance<ISampleEngine>(typeof(SampleEngineClass).GUID);
+        return created.Success ? created.Value! : throw created.Exception!;
+    });
+
+using (var lease = owner.Acquire())
+{
+    using (ComAutomationLocaleScope.Enter())
+    {
+        int hr = lease.Instance.ComputeRate("1234.56", out double rate);
+        if (hr < 0)
+        {
+            throw ComErrorDiagnostics.CreateExceptionForHr(hr); // Reads IErrorInfo + VB6 error codes
+        }
+    }
+}
+```
+
+### 🐳 Windows Nano Server 2025 cooperation (all 4 families)
+
+On Windows Nano Server 2025 (`mcr.microsoft.com/windows/nanoserver:ltsc2025`), `CreateActCtxW` fails (`ERROR_INVALID_FUNCTION`) because `sxs.dll` is omitted, unshimmed `CoInitializeEx(STA)` fails (`E_NOTIMPL`) because `win32u.dll` is omitted, and legacy forwarder stubs (`kernel32.dll`, `user32.dll`, `advapi32.dll`, `ole32.dll`) live in `System32\forwarders` (`SysWOW64\forwarders` on x86).
+
+The four package families cooperate cleanly without cross-package dependencies:
+
+- **COM (`AdaskoTheBeAsT.Interop.COM`):** Automatically detects Nano Server (`NanoServerOptions.IsNanoServerHost`), adds `forwarders` to `PATH`, switches `.manifest` activation to `DllGetClassObject` + apartment-scoped `CoRegisterClassObject`, and coordinates with the OS-level `nanoserver_sta_shim.dll` on [`adaskothebeast/nanoserver`](https://hub.docker.com/r/adaskothebeast/nanoserver) images (or activates its built-in strict-W^X in-process STA/window/OLE2/`CLSID_DispenserManager` shims on stock Microsoft Nano Server images). Call `NanoServerOptions.PrepareProcess(...)` once at startup and `ComStaRuntimeLease.Activate(...)` per worker session.
+- **Execution + Threading (`Execution.Hosting` + `Threading`):** Compose `ExecutionPoolConfiguration.ConfigureStaPool` with `ExecutionStaPoolOptions` (`BeforeThreadStart = NanoServerOptions.PrepareProcess`, `OnWorkerThreadStart = StaWorkerHooks.VerifyNativeStaOnWindows`, `CreateWorkerThreadScope = StaWorkerHooks.EnterOleStaScopeOnWindows`) and `LeasedExecutionSessionFactory<TSession, WorkerSlotLease>`.
+- **Unmanaged (`Unmanaged` + `Unmanaged.Generators`):** Isolate stateful native DLL graphs per worker via `IsolatedLibrarySet` (`RequireAsciiWorkerPaths = true`, `MaxWorkerFilePathLength = 240`), bind exports cleanly with `[NativeApi]`, guard FPU/error-mode state with `NativeExecutionGuard.EnterFrame()`, and enable `<EnableLargeAddressAwareAppHost>true</EnableLargeAddressAwareAppHost>` on `win-x86` containers for 4 GiB virtual address space.
+
+See the dedicated [Windows Nano Server 2025 Cooperation Guide](docs/nanoserver.md) for the complete end-to-end sample, `NanoServerOptions` / `NanoServerDataAccessCompatibility` reference, Dockerfile checklist, and troubleshooting matrix, plus [`docs/com/README.md`](docs/com/README.md) for `ComClassFactory`, `ComModuleDiagnostics`, `SafeArrayMarshal`, `ComVariantBuffer`, and `ComModuleQuirks`.
+
+---
+
+## 🧪 Repository layout, build, and test
+
+### Solutions & layout
+
+- **`AdaskoTheBeAsT.Interop.slnx`** — Full Windows managed solution (all 8 `src/` packages + all 9 `test/` projects, including Windows COM, Roslyn generator tests, and native CMake/MSVC fixtures).
+- **`AdaskoTheBeAsT.Interop.Portable.slnx`** — Cross-platform managed solution for Linux/macOS (all 8 `src/` packages + 8 portable test projects, excluding Windows-only `COM.Test`).
+- **`native/NativeCOM/NativeCOM.slnx`** — Standalone Visual C++ ATL solution for the `NativeCOM` Windows test fixture.
+- **`samples/`** — `MutexProbe`, `StaService`, and `NativeSmoke` (including Trimmed and NativeAOT smoke modes).
+- **`benchmarks/`** — `Threading.Benchmarks` and `CallbackBenchmarks`.
+- **`scripts/`** — Validation, CI, and release allowlist scripts under `scripts/ci/`, `scripts/threading/`, and `scripts/unmanaged/`.
+
+### Build and test
 
 ```powershell
-# Windows (all 7 packages + 8 test suites, requires CMake and VS C++ tools for native fixtures)
+# Windows (all 8 packages + 9 test suites, requires CMake and VS C++ tools for native fixtures)
 dotnet build .\AdaskoTheBeAsT.Interop.slnx
 dotnet test --solution .\AdaskoTheBeAsT.Interop.slnx --no-build
 
-# Linux / cross-platform portable solution (all 7 packages + 7 portable test suites)
+# Linux / cross-platform portable solution (all 8 packages + 8 portable test suites)
 dotnet build .\AdaskoTheBeAsT.Interop.Portable.slnx
 dotnet test --solution .\AdaskoTheBeAsT.Interop.Portable.slnx --no-build
 ```
@@ -818,23 +1003,32 @@ dotnet test --solution .\AdaskoTheBeAsT.Interop.Portable.slnx --no-build
 | `test/unit/AdaskoTheBeAsT.Interop.Execution.AspNetCore.Test` | 🌐 Minimal API `TestServer` filter/exception-handler status mappings (`200`/`400`/`499`/`503`), strict source-generated `/api/diagnostics` under faults, and `/healthz` + `/readyz` probes (`net11.0;net10.0`). |
 | `test/integ/AdaskoTheBeAsT.Interop.Execution.IntegrationTest` | 🤝 Multi-threaded submission, STA on Windows, reentrant dispose, multi-pool contextual session recycling, zero-alloc `ValueTask`, snapshot surface, scoped diagnostics. |
 | `test/unit/AdaskoTheBeAsT.Interop.Threading.Test` | 🧵 Windows STA scheduler, named mutexes, cooperative timeouts, culture/locale hygiene, FPU hygiene (portable subset runs on Linux). |
-| `test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test` | ⚙️ Cross-platform CMake native fixtures (`test/native/unmanaged/`), loader/export lookup, delegate pinning, PE image editing, IAT patching, isolated library sets, and execution guards. |
+| `test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Test` | ⚙️ Cross-platform CMake native fixtures (`test/native/unmanaged/`), loader/export lookup, delegate pinning, PE image editing, IAT patching, isolated library sets, execution guards, M3 native memory/callback lifecycle probes, and M4 generated `[NativeApi]` runtime tests. |
+| `test/unit/AdaskoTheBeAsT.Interop.Unmanaged.Generators.Test` | 🧩 Roslyn incremental source generator caching, deterministic output, `.NET Framework` fallback, and `ATI0001`–`ATI0005`, `ATI0012`, `ATI0015`–`ATI0019` diagnostic tests (`net11.0;net10.0`). |
 | `test/unit/AdaskoTheBeAsT.Interop.COM.Test` | 🏢 Windows x86/x64 registration-free COM activation contexts, `NativeLifetimeProbe`, Nano Server fallback/W^X shims, manifest rewriter, and scoped COM ownership. |
 
 All multi-targeted library and test projects target `net11.0`, `net10.0`, `net481`, `net48`, and `net472`, while `Execution.AspNetCore` and `Execution.AspNetCore.Test` target `net11.0` and `net10.0`.
 
 ---
 
+## 🔁 Migrating
+
+- **Execution (`2.x -> 3.0.0`):** see the [3.0.0 migration guide](docs/migration-3.0.0.md). Retarget any `net8.0` or `net9.0` projects to `net10.0` or `net11.0`; on `net11.0`, `net10.0`, `net481`, `net48`, and `net472`, existing `2.2.0` APIs remain source- and binary-compatible.
+- **Execution (`1.0.x -> 2.0.0`):** see the [2.0.0 migration guide](docs/migration-2.0.0.md). Covers retargeting from `.NET Framework < 4.7.2`, before/after completion and fault ordering, option snapshots, `QueueCapacity`, and `ShutdownMode`.
+- **Companion families:** [`docs/threading/MIGRATION.md`](docs/threading/MIGRATION.md), [`docs/unmanaged/MIGRATION.md`](docs/unmanaged/MIGRATION.md), and [`docs/com/MIGRATION.md`](docs/com/MIGRATION.md).
+
+---
+
 ## 📜 Architecture Decision Records
 
-Small, self-contained design decisions taken on this codebase live under [`docs/adr/`](docs/adr/). Start with the [index](docs/adr/README.md). Highlights:
+Small, self-contained design decisions taken on this codebase live under [`docs/adr/`](docs/adr/README.md) (and [`docs/com/adr/`](docs/com/adr/README.md) for COM). Execution highlights:
 
 - 🧭 [ADR-0002 — pluggable worker scheduler](docs/adr/0002-pluggable-worker-scheduler.md)
 - 🏷️ [ADR-0003 — public diagnostic constants](docs/adr/0003-public-diagnostic-constants.md)
 - ⚡ [ADR-0007 — zero-allocation `ExecuteValueAsync`](docs/adr/0007-zero-alloc-value-task-source.md)
 - 📸 [ADR-0008 — uniform snapshot surface](docs/adr/0008-uniform-snapshot-surface.md)
 - 🔭 [ADR-0009 — scoped `ExecutionDiagnostics`](docs/adr/0009-scoped-execution-diagnostics.md)
-- [ADR-0010: 2.0.0 completion ownership and lifecycle](docs/adr/0010-worker-completion-and-lifecycle.md)
+- [ADR-0010 — 2.0.0 completion ownership and lifecycle](docs/adr/0010-worker-completion-and-lifecycle.md)
 - 🎯 [ADR-0011 — .NET 11 target framework matrix and 3.0.0 baseline](docs/adr/0011-net11-target-framework-matrix.md)
 - 🪪 [ADR-0012 — contextual session lifecycle and indexed DI/Hosting](docs/adr/0012-contextual-session-lifecycle.md)
 - 🚦 [ADR-0013 — `BeforeThreadStart` startup ordering hook](docs/adr/0013-before-thread-start-hook.md)
@@ -848,6 +1042,32 @@ Small, self-contained design decisions taken on this codebase live under [`docs/
 
 ---
 
+## 🤖 AI Coding Assistant Skills
+
+Reusable Agent Skills (`SKILL.md` format compatible with **Factory Droid**, **Claude Code**, **OpenAI Codex**, **GitHub Copilot**, and **Cursor**) live under [`.agents/skills/`](.agents/skills/README.md):
+
+| Skill | Focus |
+| --- | --- |
+| [`interop-native-api-migration`](.agents/skills/interop-native-api-migration/SKILL.md) | Migrating `[DllImport]` / `[LibraryImport]` / delegates to `[NativeApi]` / `[NativeExport]`, mapping every string encoding and every native type (C/C++, Delphi, VB6/PowerBASIC, Fortran, Rust), zero-alloc callbacks, and fixing `ATI0001`–`ATI0019`. |
+| [`interop-nanoserver-com-sta`](.agents/skills/interop-nanoserver-com-sta/SKILL.md) | Hosting registration-free COM, dedicated STA worker pools, and isolated native DLLs on Windows Nano Server 2025 (`ltsc2025`) and `adaskothebeast/nanoserver` (x64 & x86), plus shim configuration and troubleshooting. |
+| [`interop-worker-isolation-and-pools`](.agents/skills/interop-worker-isolation-and-pools/SKILL.md) | Scaling stateful native/COM DLLs across parallel workers with `IsolatedLibrarySet`, `WorkerSlotAllocator`, `PeImageEditor`, `ExecutionWorkerPool<TSession>`, `LeasedExecutionSessionFactory`, `VersionedResourceProvider`, `ExecutionBudgetGate`, and `win-x86` `LargeAddressAware`. |
+
+See [`.agents/skills/README.md`](.agents/skills/README.md) for one-line install and copy instructions per AI tool.
+
+---
+
+## 📚 Further reading
+
+- 📝 [`CHANGELOG.md`](./CHANGELOG.md) — full release history across consolidated releases.
+- 🐳 [`docs/nanoserver.md`](docs/nanoserver.md) — cross-family Windows Nano Server 2025 cooperation guide (`COM` + `Threading` + `Execution` + `Unmanaged`).
+- 🧩 [`docs/unmanaged/generators.md`](docs/unmanaged/generators.md) — `[NativeApi]` / `[NativeExport]` source generator guide, technology-grouped ABI lessons (C/C++, Delphi/Pascal, VB6/PowerBASIC, Fortran, Rust), and `ATI0001`–`ATI0019` diagnostic cheat sheet.
+- 🔤 [`docs/unmanaged/type-mapping-samples.md`](docs/unmanaged/type-mapping-samples.md) — complete copy-paste cookbook for every string encoding/direction and every native type category.
+- 🤖 [`.agents/skills/README.md`](.agents/skills/README.md) — reusable AI coding assistant skills for native ABI migration, Nano Server COM/STA, and worker isolation.
+- 📄 [`wkhtml.md`](./wkhtml.md) — WkHtml migration notes.
+- 📁 [`docs/adr/`](docs/adr/README.md) — design rationale for architectural decisions.
+
+---
+
 ## 🙋 Contributing
 
 Found a bug? Got an idea? Spotted a typo that's been haunting you? 👻
@@ -857,16 +1077,6 @@ Found a bug? Got an idea? Spotted a typo that's been haunting you? 👻
 3. ✅ Run `dotnet build` + `dotnet test` across the full matrix.
 4. ✨ Add/update tests and an ADR if the change is load-bearing.
 5. 🚀 Open a PR — the strict-build + CI will do the rest.
-
----
-
-## 📚 Further reading
-
-- 📄 [`wkhtml.md`](./wkhtml.md) — WkHtml migration notes.
-- 📁 [`docs/adr/`](docs/adr/) — design rationale for every recent change.
-- 📝 [`CHANGELOG.md`](./CHANGELOG.md) — what landed when.
-- [2.x to 3.0.0 migration guide](docs/migration-3.0.0.md): `.NET 11` retargeting and `3.0.0` feature adoption.
-- [1.0.x to 2.0.0 migration guide](docs/migration-2.0.0.md): retargeting, upgrade steps, and behavioral changes.
 
 ---
 

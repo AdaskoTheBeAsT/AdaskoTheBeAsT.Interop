@@ -29,7 +29,7 @@ internal static class NativeLoader
             return LoadWindowsLibrary(fileName, flags);
         }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         _ = flags;
         try
         {
@@ -97,7 +97,7 @@ internal static class NativeLoader
             return WindowsNativeMethods.FreeLibrary(handle);
         }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         NativeLibrary.Free(handle);
         return true;
 #else
@@ -124,7 +124,7 @@ internal static class NativeLoader
             return WindowsNativeMethods.GetProcAddress(handle, name);
         }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return NativeLibrary.TryGetExport(handle, name, out var addr) ? addr : IntPtr.Zero;
 #else
         if (IsOsx())
@@ -174,7 +174,7 @@ internal static class NativeLoader
         return handle;
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     private static bool IsLinux()
     {
 #if NET10_0_OR_GREATER

@@ -7,14 +7,14 @@ internal static class ShutdownWait
 {
     internal static Task WaitAsync(Task cleanup, CancellationToken cancellationToken)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return cleanup.WaitAsync(cancellationToken);
 #else
         return WaitCoreAsync(cleanup, cancellationToken);
 #endif
     }
 
-#if !NET8_0_OR_GREATER
+#if !NET10_0_OR_GREATER
     private static async Task WaitCoreAsync(Task cleanup, CancellationToken cancellationToken)
     {
         if (!cancellationToken.CanBeCanceled || cleanup.IsCompleted)
